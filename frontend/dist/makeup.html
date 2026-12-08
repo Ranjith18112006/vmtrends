@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="vmtrends-api-base" content="http://localhost:8080">
+  <script>
+  window.VMTrendsApi = {
+    baseUrl: document.querySelector('meta[name="vmtrends-api-base"]').content.replace(/\/+$/, ""),
+    request(path) {
+      return `${this.baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
+    },
+    asset(path) {
+      return typeof path === "string" && path.startsWith("/") && !path.startsWith("//")
+        ? `${this.baseUrl}${path}`
+        : path;
+    }
+  };
+  </script>
+  <meta name="theme-color" content="#0f1412">
+  <title>Makeup &amp; Bridal Services | VMTrends</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600&family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>:root{--bg:#0f1412;--surface:#161e1b;--surface-alt:#1c2622;--ink:#f7f5f0;--muted:#a6b5ad;--brand:#c5a059;--brand-light:#dfbe7e;--brand-bg:#c5a0591f;--line:#c5a05933;--wa:#1fa855;--danger:#e05252;--serif:"Cormorant Garamond",Garamond,Georgia,serif;--sans:"Montserrat",system-ui,sans-serif;--radius:16px;--shadow:0 12px 34px #00000059}@media (prefers-color-scheme:light){:root[data-theme=light]{--bg:#f9f8f5;--surface:#fff;--surface-alt:#f1ede4;--ink:#141a17;--muted:#5e6b64;--brand:#9e7b36;--brand-light:#b8934b;--brand-bg:#f5eedf;--line:#e3dac9;--danger:#b42336;--shadow:0 12px 34px #141a170f}}*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:88px}body{background:var(--bg);color:var(--ink);font:15px/1.6 var(--sans);-webkit-font-smoothing:antialiased;margin:0}a{color:inherit;text-decoration:none}button,input,select,textarea{font:inherit}button{cursor:pointer}.wrap{max-width:1120px;margin:auto;padding:0 24px}header{z-index:5;background:color-mix(in srgb,var(--bg) 85%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);position:sticky;top:0}.bar{justify-content:space-between;align-items:center;gap:16px;height:70px;display:flex}.logo{font:700 28px var(--serif);color:var(--brand)}nav{color:var(--muted);align-items:center;gap:22px;font-weight:600;display:flex}nav a:hover{color:var(--brand)}.button{background:linear-gradient(135deg,var(--brand),var(--brand-light));color:#0d1210;border:0;border-radius:999px;justify-content:center;align-items:center;gap:8px;padding:12px 22px;font-weight:700;display:inline-flex;box-shadow:0 5px 16px #c5a0594d}.button:hover{opacity:.95;transform:translateY(-1px)}.button.secondary{color:var(--brand);background:var(--surface);border:1px solid var(--line);box-shadow:none}.hero{grid-template-columns:1fr .8fr;align-items:center;gap:44px;padding-top:48px;padding-bottom:58px;display:grid}.eyebrow{background:var(--brand-bg);color:var(--brand);border:1px solid #c5a0594d;border-radius:99px;padding:6px 14px;font-size:13px;font-weight:700;display:inline-flex}.hero h1{font:700 clamp(42px,6vw,72px)/1.08 var(--serif);margin:18px 0}.hero h1 span{background:linear-gradient(135deg,var(--brand-light),#fff2d1);-webkit-text-fill-color:transparent;-webkit-background-clip:text}.hero p{color:var(--muted);max-width:56ch;font-size:17px}.hero-actions{flex-wrap:wrap;gap:12px;margin-top:24px;display:flex}.back-link{color:var(--brand);align-items:center;gap:7px;margin-bottom:12px;font-weight:700;display:inline-flex}.back-link:hover{text-underline-offset:3px;text-decoration:underline}.poster{box-shadow:var(--shadow);border:1px solid var(--line);background:#161e1b;border-radius:210px 210px 26px 26px;max-height:640px;overflow:hidden}.poster img{object-fit:cover;object-position:center 20%;width:100%;height:100%;max-height:640px;display:block}.section{padding:42px 0 58px}.section-title{text-align:center;max-width:650px;margin:0 auto 28px}.section-title h2{font:700 clamp(29px,4vw,42px)/1.15 var(--serif);margin:0 0 8px}.section-title p{color:var(--muted);margin:0}.services{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;display:grid}.service{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);flex-direction:column;align-items:flex-start;min-height:230px;padding:23px;display:flex}.service-icon{background:var(--brand-bg);border-radius:15px;place-items:center;width:48px;height:48px;margin-bottom:16px;font-size:24px;display:grid}.service h3{font:700 20px var(--serif);margin:0 0 8px}.service p{color:var(--muted);flex:1;margin:0 0 18px;font-size:14px}.service button{color:var(--brand);background:0 0;border:0;padding:0;font-weight:800}.service button:hover{text-decoration:underline}.portfolio-grid{grid-template-columns:minmax(0,1fr);gap:18px;display:grid}.portfolio-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);grid-template-columns:minmax(0,1.35fr) minmax(250px,.65fr);align-items:start;display:grid;overflow:hidden}.portfolio-gallery{align-content:start;gap:6px;padding:10px;display:grid}.portfolio-gallery.photo-count-1{grid-template-columns:minmax(0,1fr)}.portfolio-gallery.photo-count-2{grid-template-columns:repeat(2,minmax(0,1fr))}.portfolio-gallery.photo-count-3{grid-template-columns:repeat(3,minmax(0,1fr))}.portfolio-gallery.photo-count-4{grid-template-columns:repeat(4,minmax(0,1fr))}.portfolio-media{aspect-ratio:4/3;object-fit:cover;background:#201323;width:100%;display:block}.portfolio-card video{height:auto}.portfolio-copy{border-left:1px solid var(--line);min-width:0;padding:20px}.portfolio-copy h3{font:700 19px var(--serif);margin:0 0 5px}.portfolio-meta{color:var(--brand);text-transform:uppercase;letter-spacing:.04em;font-size:12px;font-weight:700}.portfolio-copy p{color:var(--muted);white-space:pre-wrap;margin:8px 0 0;font-size:14px}.portfolio-empty{border:1px dashed var(--line);color:var(--muted);text-align:center;border-radius:14px;padding:22px}.portfolio-comments{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}.portfolio-comments h4{margin:0 0 9px;font-size:14px}.portfolio-comment{border-bottom:1px solid var(--line);padding:8px 0;font-size:13px}.portfolio-comment strong{color:var(--brand)}.portfolio-comment p{white-space:pre-wrap;overflow-wrap:anywhere;margin:3px 0 0}.portfolio-comment-form{gap:8px;margin-top:12px;display:grid}.portfolio-comment-form input,.portfolio-comment-form textarea{border:1px solid var(--line);background:var(--bg);width:100%;color:var(--ink);border-radius:10px;padding:9px 11px}.portfolio-comment-form textarea{resize:vertical;min-height:70px}.portfolio-comment-form button{background:var(--brand);color:#fff;border:0;border-radius:999px;justify-self:start;padding:9px 15px;font-weight:700}.portfolio-comment-form button:disabled{opacity:.6;cursor:wait}.portfolio-comment-status{color:var(--brand);font-size:12px}.portfolio-photo-button{background:0 0;border:0;width:100%;padding:0;line-height:0;display:block}.portfolio-photo-button .portfolio-media{cursor:zoom-in;transition:filter .2s}.portfolio-photo-button:hover .portfolio-media{filter:brightness(.88)}.portfolio-lightbox{color:#fff;background:#160d20;border:1px solid #fff3;border-radius:18px;width:min(94vw,1100px);max-width:none;max-height:94vh;padding:54px 70px 24px;overflow:hidden}.portfolio-lightbox::backdrop{-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);background:#0c0710e0}.portfolio-lightbox-image{object-fit:contain;max-width:100%;max-height:calc(94vh - 130px);margin:auto;display:block}.portfolio-lightbox-caption{text-align:center;color:#e8ddea;margin:12px 0 0;font-size:14px}.portfolio-lightbox-close,.portfolio-lightbox-nav{color:#fff;background:#ffffff1f;border:1px solid #ffffff47;border-radius:50%;place-items:center;font-size:25px;line-height:1;display:grid;position:absolute}.portfolio-lightbox-close{width:42px;height:42px;top:12px;right:14px}.portfolio-lightbox-nav{width:48px;height:48px;top:50%;transform:translateY(-50%)}.portfolio-lightbox-nav:disabled{opacity:.35;cursor:default}.portfolio-lightbox-prev{left:12px}.portfolio-lightbox-next{right:12px}@media (width<=520px){.portfolio-lightbox{border-radius:0;width:100vw;max-width:none;max-height:100dvh;padding:62px 48px 20px}.portfolio-lightbox-image{max-height:calc(100dvh - 130px)}.portfolio-lightbox-nav{width:40px;height:40px}.portfolio-lightbox-prev{left:5px}.portfolio-lightbox-next{right:5px}}.booking-layout{grid-template-columns:.75fr 1.25fr;align-items:start;gap:32px;display:grid}.booking-aside{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:24px;padding:30px;position:sticky;top:96px}.booking-aside h3{font:700 25px var(--serif);margin:0 0 12px}.booking-aside p{color:var(--muted)}.booking-aside li{color:var(--muted);margin:10px 0}.booking-form{background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:24px;grid-template-columns:1fr 1fr;gap:16px;padding:28px;display:grid}.field{flex-direction:column;gap:6px;display:flex}.field.full{grid-column:1/-1}.field label{font-size:13px;font-weight:700}.field input,.field select,.field textarea{border:1px solid var(--line);background:var(--bg);width:100%;color:var(--ink);border-radius:12px;min-height:46px;padding:11px 13px}.field textarea{resize:vertical;min-height:96px}.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--brand-light);outline-offset:1px}.form-status{background:var(--brand-bg);color:var(--brand);border-radius:12px;grid-column:1/-1;padding:12px 14px;font-weight:600}.form-status.error{color:var(--danger);background:#fff0f0}.submit-row{flex-wrap:wrap;grid-column:1/-1;align-items:center;gap:14px;display:flex}.submit-row button:disabled{opacity:.6;cursor:wait}.foot{text-align:center;color:var(--muted);border-top:1px solid var(--line);padding:24px 0 40px}@media (prefers-color-scheme:dark){.form-status.error{color:#ffb4b4;background:#3a1c24}}@media (width<=820px){.hero{grid-template-columns:1fr;gap:28px}.poster{max-width:430px;max-height:520px;margin:auto}.services{grid-template-columns:repeat(2,minmax(0,1fr))}.booking-layout{grid-template-columns:1fr}.booking-aside{position:static}.portfolio-card{grid-template-columns:minmax(0,1fr)}.portfolio-copy{border-left:0;border-top:1px solid var(--line)}nav{gap:12px}nav a:not(.button){display:none}}@media (width<=520px){.wrap{padding-left:16px;padding-right:16px}.bar{height:62px}.hero{padding-top:32px}.poster{border-radius:130px 130px 22px 22px}.services{gap:10px}.service{min-height:225px;padding:16px}.booking-form{grid-template-columns:1fr;padding:20px}.field.full,.form-status,.submit-row{grid-column:1}.booking-aside{padding:23px}.portfolio-gallery.photo-count-3,.portfolio-gallery.photo-count-4{grid-template-columns:repeat(2,minmax(0,1fr))}.portfolio-copy{padding:16px}}:focus-visible{outline:3px solid var(--brand-light);outline-offset:3px}@media (width<=820px){html{scroll-padding-top:104px}.bar{flex-wrap:wrap;gap:4px 12px;height:auto;min-height:64px;padding-top:8px;padding-bottom:8px}nav{flex-wrap:wrap;flex:1 0 100%;justify-content:space-between;gap:6px;padding:2px 0 4px;overflow:visible}nav a:not(.button){white-space:nowrap;flex:none;display:inline-flex}nav a{font-size:13px}nav .button{white-space:nowrap;flex:none;padding:9px 14px}.hero{padding-top:32px;padding-bottom:36px}.hero h1{font-size:clamp(38px,8vw,56px)}.hero p{font-size:16px}.poster{aspect-ratio:4/3;width:100%}.section{padding:34px 0 42px}.services{gap:14px}.portfolio-grid{grid-template-columns:minmax(0,1fr);gap:14px}.portfolio-card{min-width:0}.portfolio-copy{padding:14px}.booking-form{padding:22px}}@media (width<=520px){.wrap{padding-left:16px;padding-right:16px}.bar{min-height:60px}.logo{font-size:23px}.hero{gap:22px;padding-top:24px}.hero-actions{grid-template-columns:1fr 1fr;gap:9px;display:grid}.hero-actions .button{text-align:center;min-height:46px;padding:10px 12px;font-size:13px}.poster{aspect-ratio:4/4.5;border-radius:120px 120px 22px 22px;max-width:380px}.section-title{margin-bottom:20px}.section-title h2{font-size:clamp(28px,8vw,36px)}.services{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.service{min-width:0;min-height:215px;padding:15px}.service h3{font-size:18px}.portfolio-grid{grid-template-columns:1fr;gap:14px}.portfolio-media{aspect-ratio:4/3}.portfolio-copy{padding:16px}.booking-form{grid-template-columns:1fr;gap:13px;padding:18px}.field.full,.form-status,.submit-row{grid-column:1}.submit-row .button{width:100%;min-height:48px}.booking-aside{padding:22px}.foot{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}}@media (width<=360px){.wrap{padding-left:12px;padding-right:12px}nav{gap:14px}nav a{font-size:12px}nav .button{padding:8px 11px;font-size:12px}.hero-actions,.services{grid-template-columns:1fr}.service{min-height:0}}@media (prefers-reduced-motion:reduce){*,:before,:after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}</style>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="logo" href="/">VMTrends</a>
+      <nav aria-label="Main navigation">
+        <a href="/">Shop</a>
+        <a href="#services">Services</a>
+        <a href="#previousWork">Previous Work</a>
+        <a class="button" href="#book">Book for a Function</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="wrap hero">
+      <div>
+        <span class="eyebrow">VMTrends Beauty &amp; Bridal</span>
+        <h1>Feel beautiful for <span>your big day.</span></h1>
+        <p>Our in-house makeover artists help you get ready for weddings, receptions, engagements, and every special celebration. Choose a service and send us your function details to request a booking.</p>
+        <div class="hero-actions">
+          <a class="button secondary" href="/" aria-label="Back to shop">← Back to Shop</a>
+          <a class="button" href="#book">Book for a Function</a>
+          <a class="button secondary" href="#services">Explore Services</a>
+          <a class="button secondary" href="#previousWork">See Previous Work</a>
+        </div>
+      </div>
+      <div class="poster">
+        <img src="/assets/makeup-DVqavHPv.png" alt="VMTrends bridal makeup, hairstyling, saree draping and flower services">
+      </div>
+    </section>
+
+    <section class="wrap section" id="services">
+      <div class="section-title">
+        <h2>Our Beauty Services</h2>
+        <p>Choose a service to include in your function booking. Our team will contact you to confirm availability and pricing.</p>
+      </div>
+      <div class="services" id="servicesList" aria-live="polite">
+        <p class="form-status">Loading services…</p>
+      </div>
+    </section>
+
+    <section class="wrap section" id="previousWork">
+      <div class="section-title">
+        <h2>Our Previous Work</h2>
+        <p>See real makeup looks and function highlights from our team, and share a comment on a look you love.</p>
+      </div>
+      <div class="portfolio-grid" id="portfolioList" aria-live="polite">
+        <p class="portfolio-empty">Loading previous work…</p>
+      </div>
+    </section>
+    <dialog class="portfolio-lightbox" id="portfolioLightbox" aria-label="Previous work photo viewer">
+      <button class="portfolio-lightbox-close" id="portfolioLightboxClose" type="button" aria-label="Close photo viewer">&times;</button>
+      <button class="portfolio-lightbox-nav portfolio-lightbox-prev" id="portfolioPhotoPrevious" type="button" aria-label="Previous photo">&#8249;</button>
+      <img class="portfolio-lightbox-image" id="portfolioLightboxImage" alt="">
+      <button class="portfolio-lightbox-nav portfolio-lightbox-next" id="portfolioPhotoNext" type="button" aria-label="Next photo">&#8250;</button>
+      <p class="portfolio-lightbox-caption" id="portfolioLightboxCaption"></p>
+    </dialog>
+
+    <section class="wrap section" id="book">
+      <div class="section-title">
+        <h2>Book for Your Function</h2>
+        <p>Send a booking request and our team will contact you to confirm the details.</p>
+      </div>
+      <div class="booking-layout">
+        <aside class="booking-aside">
+          <h3>Make your day special</h3>
+          <p>Tell us the date, time, venue, and service you need. This is a request only; our team will confirm your booking by phone.</p>
+          <ul>
+            <li>Bridal and family makeover services</li>
+            <li>Function-date availability confirmation</li>
+            <li>Personalized service and pricing discussion</li>
+          </ul>
+          <a class="button" href="tel:+918531086155">Call VMTrends</a>
+        </aside>
+        <form class="booking-form" id="bookingForm">
+          <div class="field full">
+            <label for="serviceId">Service *</label>
+            <select id="serviceId" name="serviceId" required>
+              <option value="">Choose a service</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="customerName">Your name *</label>
+            <input id="customerName" name="customerName" maxlength="120" autocomplete="name" required>
+          </div>
+          <div class="field">
+            <label for="phone">Phone number *</label>
+            <input id="phone" name="phone" type="tel" maxlength="40" autocomplete="tel" placeholder="+91…" required>
+          </div>
+          <div class="field">
+            <label for="eventType">Function type *</label>
+            <select id="eventType" name="eventType" required>
+              <option value="">Choose a function</option>
+              <option>Wedding</option>
+              <option>Reception</option>
+              <option>Engagement</option>
+              <option>Mehndi / Haldi</option>
+              <option>Birthday</option>
+              <option>Other function</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="eventDate">Function date *</label>
+            <input id="eventDate" name="eventDate" type="date" required>
+          </div>
+          <div class="field">
+            <label for="eventTime">Ready-by time *</label>
+            <input id="eventTime" name="eventTime" type="time" required>
+          </div>
+          <div class="field full">
+            <label for="venue">Function venue / area *</label>
+            <input id="venue" name="venue" maxlength="500" placeholder="Venue name, town, or address" required>
+          </div>
+          <div class="field full">
+            <label for="notes">Extra details</label>
+            <textarea id="notes" name="notes" maxlength="2000" placeholder="Guests, preferred look, or anything else we should know"></textarea>
+          </div>
+          <div class="submit-row">
+            <button class="button" id="submitBooking" type="submit">Send Booking Request</button>
+            <span style="font-size:12px;color:var(--muted)">We’ll contact you to confirm. No payment is taken here.</span>
+          </div>
+          <div class="form-status" id="bookingStatus" role="status" hidden></div>
+        </form>
+      </div>
+    </section>
+  </main>
+  <footer class="foot">
+    <div class="wrap">© <span id="year"></span> VMTrends. Beauty services for your special moments.</div>
+  </footer>
+  <script>
+    const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[char]));
+    const servicesList = document.getElementById("servicesList");
+    const serviceSelect = document.getElementById("serviceId");
+    const bookingForm = document.getElementById("bookingForm");
+    const bookingStatus = document.getElementById("bookingStatus");
+    const submitBooking = document.getElementById("submitBooking");
+    const portfolioLightbox = document.getElementById("portfolioLightbox");
+    const portfolioLightboxImage = document.getElementById("portfolioLightboxImage");
+    const portfolioLightboxCaption = document.getElementById("portfolioLightboxCaption");
+    const portfolioPhotoPrevious = document.getElementById("portfolioPhotoPrevious");
+    const portfolioPhotoNext = document.getElementById("portfolioPhotoNext");
+    let portfolioEntries = [];
+    let currentPortfolioMedia = [];
+    let currentPortfolioPhotoIndex = 0;
+    const portfolioList = document.getElementById("portfolioList");
+    const icons = ["💄", "✨", "🥻", "🌸"];
+    let services = [];
+
+    async function loadServices() {
+      try {
+        const response = await fetch(window.VMTrendsApi.request("/api/makeup/services"));
+        if (!response.ok) throw new Error("Unable to load services right now.");
+        services = await response.json();
+        serviceSelect.innerHTML = '<option value="">Choose a service</option>' +
+          services.map(service => `<option value="${service.id}">${esc(service.name)}</option>`).join("");
+        servicesList.innerHTML = services.length
+          ? services.map((service, index) => `
+            <article class="service">
+              <div class="service-icon" aria-hidden="true">${icons[index % icons.length]}</div>
+              <h3>${esc(service.name)}</h3>
+              <p>${esc(service.description || "Ask our team about this service.")}</p>
+              <button type="button" data-book-service="${service.id}">Choose &amp; book →</button>
+            </article>
+          `).join("")
+          : '<p class="form-status">No services are available right now. Please call us.</p>';
+      } catch (error) {
+        servicesList.innerHTML = `<p class="form-status error">${esc(error.message)}</p>`;
+      }
+    }
+
+    portfolioList.addEventListener("submit", async event => {
+      const form = event.target.closest("[data-portfolio-comment]");
+      if (!form) return;
+      event.preventDefault();
+      const button = form.querySelector('button[type="submit"]');
+      const status = form.querySelector('[role="status"]');
+      button.disabled = true;
+      status.textContent = "Posting comment…";
+      const formData = new FormData(form);
+      try {
+        const response = await fetch(window.VMTrendsApi.request(`/api/makeup/portfolio/${form.dataset.portfolioComment}/comments`), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: formData.get("name"),
+            comment: formData.get("comment")
+          })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "Unable to post your comment.");
+        await loadPreviousWork();
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    async function loadPreviousWork() {
+      try {
+        const response = await fetch(window.VMTrendsApi.request("/api/makeup/portfolio"));
+        if (!response.ok) throw new Error("Unable to load previous work right now.");
+        const items = await response.json();
+        portfolioEntries = items;
+        portfolioList.innerHTML = items.length
+          ? items.map(item => {
+            const mediaItems = Array.isArray(item.mediaItems) && item.mediaItems.length
+              ? item.mediaItems
+              : [{ url: item.mediaUrl, type: item.mediaType }];
+            const photoCount = Math.max(1, Math.min(4, mediaItems.filter(media => media.type === "image").length));
+            let photoIndex = 0;
+            return `
+            <article class="portfolio-card">
+              <div class="portfolio-gallery photo-count-${photoCount}">
+                ${mediaItems.map(media => {
+                  if (media.type === "video") {
+                    return `<video class="portfolio-media" style="aspect-ratio:4/5" src="${esc(window.VMTrendsApi.asset(media.url))}" controls preload="metadata" playsinline aria-label="${esc(item.title)}"></video>`;
+                  }
+                  const currentPhotoIndex = photoIndex++;
+                  return `<button class="portfolio-photo-button" type="button" data-portfolio-photo="${item.id}" data-photo-index="${currentPhotoIndex}" aria-label="View ${esc(item.title)} photo ${currentPhotoIndex + 1}"><img class="portfolio-media" style="aspect-ratio:4/5" src="${esc(window.VMTrendsApi.asset(media.url))}" alt="${esc(item.title)}${photoIndex > 1 ? ` photo ${currentPhotoIndex + 1}` : ""}" loading="lazy"></button>`;
+                }).join("")}
+              </div>
+              <div class="portfolio-copy">
+                <div class="portfolio-meta">${esc(item.functionType)}${item.eventDate ? ` · ${esc(item.eventDate)}` : ""}</div>
+                <h3>${esc(item.title)}</h3>
+                ${item.details ? `<p>${esc(item.details)}</p>` : ""}
+                <section class="portfolio-comments" aria-label="Comments on ${esc(item.title)}">
+                  <h4>Comments (${item.comments.length})</h4>
+                  <div class="portfolio-comment-list">
+                    ${item.comments.map(comment => `
+                      <article class="portfolio-comment">
+                        <strong>${esc(comment.name)}</strong>
+                        <p>${esc(comment.text)}</p>
+                      </article>
+                    `).join("") || '<p class="portfolio-comment-status">Be the first to comment.</p>'}
+                  </div>
+                  <form class="portfolio-comment-form" data-portfolio-comment="${item.id}">
+                    <input name="name" maxlength="80" placeholder="Your name" aria-label="Your name" required>
+                    <textarea name="comment" maxlength="1000" placeholder="Write a comment about this look" aria-label="Your comment" required></textarea>
+                    <button type="submit">Post Comment</button>
+                    <div class="portfolio-comment-status" role="status" aria-live="polite"></div>
+                  </form>
+                </section>
+              </div>
+            </article>
+          `;
+          }).join("")
+          : '<p class="portfolio-empty">Our previous looks will appear here soon.</p>';
+      } catch (error) {
+        portfolioList.innerHTML = `<p class="portfolio-empty">${esc(error.message)}</p>`;
+      }
+    }
+
+    function renderPortfolioLightboxPhoto() {
+      const photo = currentPortfolioMedia[currentPortfolioPhotoIndex];
+      portfolioLightboxImage.src = photo.url;
+      portfolioLightboxImage.alt = `${photo.title} photo ${currentPortfolioPhotoIndex + 1}`;
+      portfolioLightboxCaption.textContent =
+        `${photo.title} · Photo ${currentPortfolioPhotoIndex + 1} of ${currentPortfolioMedia.length}`;
+      const canNavigate = currentPortfolioMedia.length > 1;
+      portfolioPhotoPrevious.disabled = !canNavigate;
+      portfolioPhotoNext.disabled = !canNavigate;
+    }
+
+    portfolioList.addEventListener("click", event => {
+      const photoButton = event.target.closest("[data-portfolio-photo]");
+      if (!photoButton) return;
+      const entry = portfolioEntries.find(item => item.id === Number(photoButton.dataset.portfolioPhoto));
+      if (!entry) return;
+      const mediaItems = Array.isArray(entry.mediaItems) && entry.mediaItems.length
+        ? entry.mediaItems
+        : [{ url: entry.mediaUrl, type: entry.mediaType }];
+      currentPortfolioMedia = mediaItems
+        .filter(media => media.type === "image")
+        .map(media => ({ url: window.VMTrendsApi.asset(media.url), title: entry.title }));
+      currentPortfolioPhotoIndex = Number(photoButton.dataset.photoIndex);
+      if (!currentPortfolioMedia[currentPortfolioPhotoIndex]) return;
+      renderPortfolioLightboxPhoto();
+      portfolioLightbox.showModal();
+    });
+
+    portfolioPhotoPrevious.addEventListener("click", () => {
+      currentPortfolioPhotoIndex =
+        (currentPortfolioPhotoIndex - 1 + currentPortfolioMedia.length) % currentPortfolioMedia.length;
+      renderPortfolioLightboxPhoto();
+    });
+    portfolioPhotoNext.addEventListener("click", () => {
+      currentPortfolioPhotoIndex = (currentPortfolioPhotoIndex + 1) % currentPortfolioMedia.length;
+      renderPortfolioLightboxPhoto();
+    });
+    document.getElementById("portfolioLightboxClose").addEventListener("click", () => portfolioLightbox.close());
+    portfolioLightbox.addEventListener("click", event => {
+      if (event.target === portfolioLightbox) portfolioLightbox.close();
+    });
+    portfolioLightbox.addEventListener("close", () => {
+      portfolioLightboxImage.removeAttribute("src");
+    });
+    document.addEventListener("keydown", event => {
+      if (!portfolioLightbox.open) return;
+      if (event.key === "ArrowLeft" && currentPortfolioMedia.length > 1) {
+        currentPortfolioPhotoIndex =
+          (currentPortfolioPhotoIndex - 1 + currentPortfolioMedia.length) % currentPortfolioMedia.length;
+        renderPortfolioLightboxPhoto();
+      } else if (event.key === "ArrowRight" && currentPortfolioMedia.length > 1) {
+        currentPortfolioPhotoIndex = (currentPortfolioPhotoIndex + 1) % currentPortfolioMedia.length;
+        renderPortfolioLightboxPhoto();
+      }
+    });
+
+    servicesList.addEventListener("click", event => {
+      const button = event.target.closest("[data-book-service]");
+      if (!button) return;
+      serviceSelect.value = button.dataset.bookService;
+      document.getElementById("book").scrollIntoView({ behavior: "smooth" });
+      serviceSelect.focus({ preventScroll: true });
+    });
+
+    bookingForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      bookingStatus.hidden = false;
+      bookingStatus.className = "form-status";
+      bookingStatus.textContent = "Sending your booking request…";
+      submitBooking.disabled = true;
+      const payload = Object.fromEntries(new FormData(bookingForm));
+      payload.serviceId = Number(payload.serviceId);
+      try {
+        const response = await fetch(window.VMTrendsApi.request("/api/makeup/bookings"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "Could not send booking request.");
+        bookingForm.reset();
+        bookingStatus.textContent = `Thank you! Your request #${result.booking.id} has been received. VMTrends will contact you to confirm.`;
+      } catch (error) {
+        bookingStatus.className = "form-status error";
+        bookingStatus.textContent = error.message;
+      } finally {
+        submitBooking.disabled = false;
+      }
+    });
+
+    document.getElementById("eventDate").min =
+      new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+    document.getElementById("year").textContent = new Date().getFullYear();
+    loadServices();
+    loadPreviousWork();
+  </script>
+</body>
+</html>

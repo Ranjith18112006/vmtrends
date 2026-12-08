@@ -1,0 +1,127 @@
+{
+  "nextCategoryId": 5,
+  "nextProductId": 8,
+  "categories": [
+    {
+      "id": 1,
+      "name": "Sarees"
+    },
+    {
+      "id": 2,
+      "name": "Kurtis"
+    },
+    {
+      "id": 3,
+      "name": "Western"
+    },
+    {
+      "id": 4,
+      "name": "Kids"
+    }
+  ],
+  "products": [
+    {
+      "id": 1,
+      "name": "Kanjivaram Silk Saree",
+      "price": 6499,
+      "oldPrice": 7999,
+      "tag": "New",
+      "category": {
+        "id": 1,
+        "name": "Sarees"
+      },
+      "sizeStock": {
+        "Free size": 5
+      }
+    },
+    {
+      "id": 2,
+      "name": "Cotton Printed Saree",
+      "price": 1299,
+      "category": {
+        "id": 1,
+        "name": "Sarees"
+      },
+      "sizeStock": {
+        "Free size": 12
+      }
+    },
+    {
+      "id": 3,
+      "name": "Embroidered Anarkali Kurti",
+      "price": 1599,
+      "oldPrice": 1999,
+      "tag": "Sale",
+      "category": {
+        "id": 2,
+        "name": "Kurtis"
+      },
+      "sizeStock": {
+        "S": 4,
+        "M": 6,
+        "L": 5,
+        "XL": 2
+      }
+    },
+    {
+      "id": 4,
+      "name": "Straight Cut Daily Kurti",
+      "price": 799,
+      "category": {
+        "id": 2,
+        "name": "Kurtis"
+      },
+      "sizeStock": {
+        "S": 8,
+        "M": 10,
+        "L": 7
+      }
+    },
+    {
+      "id": 5,
+      "name": "Floral Midi Dress",
+      "price": 1799,
+      "tag": "New",
+      "category": {
+        "id": 3,
+        "name": "Western"
+      },
+      "sizeStock": {
+        "S": 3,
+        "M": 4,
+        "L": 2
+      }
+    },
+    {
+      "id": 6,
+      "name": "Party Frock",
+      "price": 999,
+      "category": {
+        "id": 4,
+        "name": "Kids"
+      },
+      "sizeStock": {
+        "2-3 yr": 4,
+        "4-5 yr": 5
+      }
+    },
+    {
+      "id": 7,
+      "name": "Silk Fest Dress",
+      "description": "Fresh festive wear",
+      "price": 2499,
+      "oldPrice": 2999,
+      "imageUrl": null,
+      "tag": "New",
+      "category": {
+        "id": 3,
+        "name": "Western"
+      },
+      "sizeStock": {
+        "S": 2,
+        "M": 5,
+        "L": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="vmtrends-api-base" content="http://localhost:8080">
+  <script>
+  window.VMTrendsApi = {
+    baseUrl: document.querySelector('meta[name="vmtrends-api-base"]').content.replace(/\/+$/, ""),
+    request(path) {
+      return `${this.baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
+    },
+    asset(path) {
+      return typeof path === "string" && path.startsWith("/") && !path.startsWith("//")
+        ? `${this.baseUrl}${path}`
+        : path;
+    }
+  };
+  </script>
+  <title>VMTrends Management Suite</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600&family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>:root{--bg:#0d1210;--surface:#141c18;--surface-alt:#1a2520;--brand:#c5a059;--brand-light:#dfbe7e;--brand-ink:#0d1210;--ink:#f7f5f0;--muted:#a6b5ad;--line:#c5a05933;--accent:#d4af37;--accent-soft:#d4af3726;--ok:#22b55e;--warning:#eab308;--danger:#ef4444;--sans:"Montserrat", system-ui, -apple-system, sans-serif;--serif:"Cormorant Garamond", Garamond, Georgia, serif;--radius:14px;--shadow:0 10px 30px #0006}@media (prefers-color-scheme:light){:root[data-theme=light]{--bg:#f9f8f5;--surface:#fff;--surface-alt:#f1ede4;--brand:#9e7b36;--brand-light:#b8934b;--brand-ink:#fff;--ink:#141a17;--muted:#5e6b64;--line:#e3dac9;--accent-soft:#fcf4e4;--shadow:0 8px 24px #141a170f}}*{box-sizing:border-box}body{font-family:var(--sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;margin:0}a{color:inherit;text-decoration:none}.wrap{max-width:1200px;margin:0 auto;padding:24px 20px 60px}.topbar{border-bottom:1px solid var(--line);color:#fff;background:#090e0c;justify-content:space-between;align-items:center;padding:16px 24px;display:flex;box-shadow:0 4px 20px #0000004d}.brand-title{font:700 22px var(--serif);align-items:center;gap:10px;display:flex}.badge-admin{font-family:var(--sans);text-transform:uppercase;letter-spacing:.08em;background:var(--brand-light);border-radius:999px;padding:3px 8px;font-size:11px;font-weight:700}.top-actions{flex-wrap:wrap;align-items:center;gap:14px;display:flex}.btn-store{color:#c9bed4;align-items:center;gap:6px;font-size:13px;font-weight:600;display:inline-flex}.btn-store:hover{color:#fff}.btn-bookings{color:#dfbe7e;background:#c5a0592e;border:1px solid #c5a0594d;border-radius:999px;align-items:center;gap:8px;padding:8px 14px;font-size:13px;font-weight:700;display:inline-flex}.btn-bookings:hover{background:#c5a05947}.booking-count{background:var(--brand);min-width:20px;height:20px;color:var(--brand-ink);border-radius:999px;place-items:center;padding:0 6px;font-size:11px;display:inline-grid}.booking-count:empty{display:none}.logout-btn{cursor:pointer;color:#fff;background:#ffffff1f;border:0;border-radius:999px;padding:8px 18px;font-size:13px;font-weight:600;transition:background .2s}.logout-btn:hover{background:var(--danger)}.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-top:24px;padding:24px}.panel-head{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px;display:flex}.panel h3{font:700 20px var(--serif);color:var(--ink);margin:0}.grid-2{grid-template-columns:1.15fr .85fr;gap:24px;display:grid}.stats{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:24px;display:grid}.stat-card{background:linear-gradient(135deg, var(--surface), var(--surface-alt));border:1px solid var(--line);border-radius:14px;flex-direction:column;padding:18px;display:flex}.stat-card .label{color:var(--ink);text-transform:uppercase;letter-spacing:.05em;font-size:12px;font-weight:700}.stat-card .value{color:var(--brand);margin-top:6px;font-size:28px;font-weight:800}label{color:var(--ink);margin-top:14px;font-size:13px;font-weight:600;display:block}input,select,textarea{font:inherit;border:1.5px solid var(--line);background:var(--surface);width:100%;color:var(--ink);border-radius:12px;margin-top:6px;padding:10px 14px;transition:border-color .2s}input:focus,select:focus,textarea:focus{border-color:var(--brand);outline:none}textarea{resize:vertical;min-height:80px}.img-preview-container{align-items:center;gap:14px;margin-top:8px;display:flex}.img-preview-box{border:1.5px dashed var(--line);background:var(--surface-alt);border-radius:10px;flex-shrink:0;place-items:center;width:70px;height:90px;display:grid;overflow:hidden}.img-preview-box img{object-fit:cover;width:100%;height:100%}.img-preview-box span{color:var(--muted);text-align:center;font-size:11px}button{font:inherit;cursor:pointer;border:0;border-radius:12px;justify-content:center;align-items:center;gap:8px;padding:10px 18px;font-weight:600;transition:all .18s;display:inline-flex}.btn-brand{background:var(--brand);color:var(--brand-ink)}.btn-brand:hover{background:var(--brand-light)}.btn-secondary{background:var(--surface-alt);color:var(--ink);border:1px solid var(--line)}.btn-secondary:hover{background:var(--brand-bg)}.btn-danger{color:var(--danger);background:#ffebee;border:1px solid #f8bbd0}.btn-danger:hover{background:var(--danger);color:#fff}.btn-sm{border-radius:8px;padding:6px 12px;font-size:13px}.list{margin:0;padding:0;list-style:none}.list-item{border:1px solid var(--line);background:var(--surface);border-radius:14px;justify-content:space-between;align-items:center;gap:16px;margin-top:12px;padding:14px 16px;transition:border-color .2s;display:flex}.list-item:hover{border-color:var(--brand-light)}.list-item-main{align-items:center;gap:14px;display:flex}.thumb{background:var(--surface-alt);object-fit:cover;width:50px;height:64px;color:var(--muted);border-radius:8px;flex-shrink:0;place-items:center;font-size:20px;display:grid}.thumb img{object-fit:cover;border-radius:8px;width:100%;height:100%}.meta{color:var(--muted);margin-top:2px;font-size:13px}.stock-badge{border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;display:inline-block}.stock-badge.ok{color:#176b3a;background:#e8f7ee}.stock-badge.low{color:#8a4b08;background:#fff3e0}.stock-badge.out{color:#a51d35;background:#ffebee}.table-filter-bar{flex-wrap:wrap;gap:12px;margin-bottom:16px;display:flex}.table-filter-bar input{flex:1;min-width:200px;margin-top:0}.table-filter-bar select{width:auto;min-width:160px;margin-top:0}.login-container{background:var(--surface);border:1px solid var(--line);max-width:420px;box-shadow:var(--shadow);text-align:center;border-radius:20px;margin:80px auto;padding:36px 30px}.login-container h2{font:700 28px var(--serif);margin:0 0 6px}.login-container p{color:var(--muted);margin:0 0 24px;font-size:14px}.login-container label{text-align:left}.hidden{display:none!important}.admin-section-nav{z-index:20;border-bottom:1px solid var(--line);background:color-mix(in srgb, var(--bg) 94%, transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);justify-content:center;gap:8px;padding:10px 20px;display:flex;position:sticky;top:0;box-shadow:0 4px 16px #1a122412}[data-admin-page]{scroll-margin-top:72px}.admin-section-nav a[aria-current=page]{background:var(--brand);color:#fff}.admin-section-nav a{color:var(--muted);white-space:nowrap;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:700}.admin-section-nav a:hover:not([aria-current=page]),.admin-section-nav a:focus-visible{background:var(--surface-alt);color:var(--brand)}.admin-home-shortcuts{grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:8px 0 24px;display:grid}.admin-home-shortcuts a{border:1px solid var(--line);background:var(--surface);border-radius:14px;flex-direction:column;gap:5px;min-height:92px;padding:16px;transition:border-color .2s,transform .2s;display:flex}.admin-home-shortcuts a:hover{border-color:var(--brand-light);transform:translateY(-2px)}.admin-home-shortcuts strong{color:var(--brand)}.admin-home-shortcuts span{color:var(--muted);font-size:13px}.admin-home-low-stock h4{color:var(--muted);margin:0 0 10px;font-size:15px}.admin-home-summary{grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:-8px 0 24px;display:grid}.admin-home-summary div{border:1px solid var(--line);background:var(--surface);border-radius:12px;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;display:flex}.admin-home-summary span{color:var(--muted);font-size:13px;font-weight:600}.admin-home-summary strong{color:var(--brand);font-size:20px}.toast{background:var(--surface-alt);color:var(--ink);z-index:100;opacity:0;pointer-events:none;border-radius:12px;padding:12px 22px;font-size:14px;font-weight:600;transition:all .3s cubic-bezier(.16,1,.3,1);position:fixed;bottom:24px;right:24px;transform:translateY(100px);box-shadow:0 8px 24px #00000040}.toast.show{opacity:1;transform:translateY(0)}@media (prefers-color-scheme:dark){.btn-danger{background:#3a1c24;border-color:#65303b}.stock-badge.ok{color:#83e2a8;background:#173a2a}.stock-badge.low{color:#ffd18b;background:#422d18}.stock-badge.out{color:#ffb4b4;background:#3a1c24}.admin-section-nav{background:color-mix(in srgb, var(--bg) 94%, transparent);box-shadow:0 4px 16px #0000004d}}@media (width<=860px){.grid-2{grid-template-columns:1fr}.topbar{flex-wrap:wrap;gap:12px}.list-item{flex-direction:column;align-items:flex-start}.list-item>div:last-child{flex-wrap:wrap;justify-content:flex-end;width:100%;margin-top:10px;display:flex}.admin-section-nav{justify-content:flex-start;overflow-x:auto}}:focus-visible{outline:3px solid var(--warning);outline-offset:3px}@media (width<=640px){.topbar{align-items:flex-start;padding:14px 16px}.brand-title{font-size:20px}.top-actions{gap:8px;width:100%}.top-actions>*{min-height:40px}.wrap{padding:16px 14px calc(28px + env(safe-area-inset-bottom,0px))}.panel{border-radius:14px;margin-top:16px;padding:18px}.panel-head{align-items:flex-start;margin-bottom:14px}.panel-head h3{font-size:18px}.panel-head>button{width:100%}.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat-card{min-width:0;padding:14px}.stat-card .value{overflow-wrap:anywhere;font-size:24px}.list-item{gap:10px;padding:12px}.list-item-main{align-items:flex-start;gap:10px;width:100%;min-width:0}.list-item-main>div{overflow-wrap:anywhere;min-width:0}.list-item>div:last-child{justify-content:flex-start;gap:8px}.list-item>div:last-child button{flex:auto;min-height:40px}.table-filter-bar{grid-template-columns:1fr;gap:8px;display:grid}.table-filter-bar input,.table-filter-bar select{width:100%;min-width:0}input,select,textarea{min-height:44px;font-size:16px}textarea{min-height:96px}button{min-height:42px}.login-container{width:calc(100% - 28px);margin:32px auto;padding:26px 20px}.img-preview-container{align-items:flex-start}.img-preview-container>input{min-width:0}#categoryForm{flex-wrap:wrap;align-items:stretch!important}#categoryForm input,#categoryForm button{flex:100%}#productForm>div[style*="display: flex"]{flex-wrap:wrap}#productForm>div[style*="display: flex"] button{flex:100%}#portfolioForm .img-preview-container{flex-wrap:wrap}#portfolioForm .img-preview-container>*{max-width:100%}.toast{left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));text-align:center;width:auto}}@media (width<=380px){.topbar{padding-left:12px;padding-right:12px}.top-actions{grid-template-columns:1fr 1fr;display:grid}.top-actions .btn-bookings{grid-column:1/-1;justify-content:center}.wrap{padding-left:10px;padding-right:10px}.panel{padding:15px}.stats{grid-template-columns:1fr 1fr}.badge-admin{font-size:9px}}</style>
+</head>
+<body>
+
+  <!-- Login Box -->
+  <div id="loginView" class="login-container">
+    <h2>VMTrends Admin</h2>
+    <p>Sign in to manage catalog, sizes &amp; inventory.</p>
+    <form id="loginForm" onsubmit="return false;">
+      <label>Username
+        <input id="user" type="text" autocomplete="username" required autofocus />
+      </label>
+      <label>Password
+        <input id="pass" type="password" autocomplete="current-password" required />
+      </label>
+      <button type="submit" id="loginBtn" class="btn-brand" style="width:100%; margin-top:20px; padding:12px;">Sign In</button>
+      <div id="loginMsg" style="color: var(--danger); font-size: 13px; font-weight:600; margin-top:14px;"></div>
+    </form>
+  </div>
+
+  <!-- Admin View -->
+  <div id="adminView" class="hidden">
+    <div class="topbar">
+      <div class="brand-title">
+        VMTrends <span class="badge-admin">Admin Studio</span>
+      </div>
+      <div class="top-actions">
+        <a href="#bookings" data-admin-page-link="bookings" class="btn-bookings" id="bookingMenuLink">
+          Function Bookings <span class="booking-count" id="pendingBookingCount"></span>
+        </a>
+        <a href="/" target="_blank" class="btn-store">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          Open Shop
+        </a>
+        <button class="logout-btn" id="logoutBtn">Logout</button>
+      </div>
+    </div>
+
+    <nav class="admin-section-nav" aria-label="Admin sections">
+      <a href="#home" data-admin-page-link="home">Home</a>
+      <a href="#products" data-admin-page-link="products">Product Catalog</a>
+      <a href="#services" data-admin-page-link="services">Makeup Services</a>
+      <a href="#bookings" data-admin-page-link="bookings">Function Bookings</a>
+      <a href="#previous-work" data-admin-page-link="previous-work">Previous Makeup Work</a>
+      <a href="#settings" data-admin-page-link="settings">Categories &amp; Access</a>
+    </nav>
+
+    <div class="wrap">
+      <section class="panel" data-admin-page="home">
+        <div class="panel-head">
+          <h3>Welcome to VMTrends Admin Studio</h3>
+        </div>
+        <p style="margin:-8px 0 20px;color:var(--muted)">Here is your store at a glance. Choose a section below to manage it.</p>
+        <div id="statsGrid" class="stats"></div>
+        <div class="admin-home-summary">
+          <div><span>Makeup Services</span><strong id="homeServicesCount">0</strong></div>
+          <div><span>Pending Functions</span><strong id="homeBookingsCount">0</strong></div>
+          <div><span>Previous Work Sets</span><strong id="homePortfolioCount">0</strong></div>
+        </div>
+        <div class="admin-home-shortcuts">
+          <a href="#products" data-admin-page-link="products"><strong>Product Catalog</strong><span>Manage products, prices, photos, and stock</span></a>
+          <a href="#services" data-admin-page-link="services"><strong>Makeup Services</strong><span>Add or update services for clients</span></a>
+          <a href="#bookings" data-admin-page-link="bookings"><strong>Function Bookings</strong><span>Review requests and update booking status</span></a>
+          <a href="#previous-work" data-admin-page-link="previous-work"><strong>Previous Makeup Work</strong><span>Upload and organize client photo galleries</span></a>
+          <a href="#settings" data-admin-page-link="settings"><strong>Categories &amp; Access</strong><span>Manage shop categories and admin users</span></a>
+        </div>
+        <div class="admin-home-low-stock">
+          <h4>Low Stock Alert (Stock ≤ 5)</h4>
+          <ul id="lowStockList" class="list"></ul>
+        </div>
+      </section>
+
+      <!-- Products Management -->
+      <section class="panel" id="productCatalog" data-admin-page="products">
+        <div class="panel-head">
+          <h3 id="formTitle">Add New Product</h3>
+        </div>
+        <form id="productForm">
+          <input id="productId" type="hidden" />
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:16px;">
+            <label>Product Name *
+              <input id="productName" placeholder="e.g. Kanjivaram Silk Saree" required>
+            </label>
+            <label>Category *
+              <select id="productCategory" required></select>
+            </label>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:16px;">
+            <label>Sale Price (₹)
+              <input id="productPrice" type="number" min="1" placeholder="Leave blank to show price on request">
+            </label>
+            <label>MRP / Old Price (₹)
+              <input id="productOldPrice" type="number" min="0" placeholder="7999">
+            </label>
+            <label>Badge Tag
+              <input id="productTag" placeholder="e.g. New / Sale / Trending">
+            </label>
+          </div>
+
+          <label>Dress Photo / Image
+            <div style="margin-top:6px; display:flex; gap:10px; flex-wrap:wrap;">
+              <select id="localImageSelect" style="flex:1; margin-top:0">
+                <option value="">-- Choose from uploaded photos (images/) --</option>
+              </select>
+              <label class="btn-secondary btn-sm" style="margin-top:0; cursor:pointer; display:inline-flex; align-items:center; padding:10px 16px; border-radius:12px;">
+                📁 Upload New Photo
+                <input type="file" id="imageFileInput" accept="image/*" style="display:none">
+              </label>
+            </div>
+            <div class="img-preview-container" style="margin-top:10px">
+              <input id="productImageUrl" type="text" placeholder="/images/... or https://..." style="margin-top:0">
+              <div class="img-preview-box" id="imgPreview">
+                <span>No Image</span>
+              </div>
+            </div>
+          </label>
+
+          <label>Description
+            <textarea id="productDescription" placeholder="Fabric material, wash care, drape details..."></textarea>
+          </label>
+
+          <label>Size &amp; Stock Mapping (JSON)
+            <textarea id="productSizeStock" placeholder='{"Free size": 5}' style="font-family:monospace;font-size:13px"></textarea>
+            <small style="color:var(--muted)">Examples: <code>{"Free size": 8}</code> or <code>{"S": 4, "M": 6, "L": 5}</code>. Leave empty if sizes and stock are not known yet.</small>
+          </label>
+
+          <div style="display: flex; gap: 12px; margin-top: 20px;">
+            <button type="submit" class="btn-brand" id="saveProductBtn">Save Product</button>
+            <button type="button" class="btn-secondary" id="resetForm">Cancel / Reset</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Products Inventory Table -->
+      <section class="panel" data-admin-page="products">
+        <div class="panel-head">
+          <h3>Products Catalog (<span id="productsCount">0</span>)</h3>
+          <button type="button" class="btn-secondary btn-sm" id="importPhotosBtn">Import photos as price-on-request designs</button>
+        </div>
+        <div class="table-filter-bar">
+          <input type="search" id="productSearch" placeholder="Filter by product name...">
+          <select id="productFilterCat">
+            <option value="All">All Categories</option>
+          </select>
+        </div>
+        <ul id="productList" class="list"></ul>
+      </section>
+
+      <section class="panel" id="makeupServices" data-admin-page="services">
+        <div class="panel-head">
+          <h3>Makeup Services</h3>
+        </div>
+        <form id="makeupServiceForm">
+          <input id="makeupServiceId" type="hidden">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">
+            <label>Service name *
+              <input id="makeupServiceName" maxlength="120" placeholder="e.g. Bridal Makeup" required>
+            </label>
+            <label>Image URL (optional)
+              <input id="makeupServiceImage" placeholder="/images/...">
+            </label>
+          </div>
+          <label>Description
+            <textarea id="makeupServiceDescription" maxlength="2000" placeholder="Describe this service"></textarea>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px">
+            <input id="makeupServiceActive" type="checkbox" checked style="width:auto">
+            Show this service on the public booking page
+          </label>
+          <div style="display:flex;gap:10px;margin-top:14px">
+            <button type="submit" class="btn-brand btn-sm" id="saveMakeupService">Add Service</button>
+            <button type="button" class="btn-secondary btn-sm" id="resetMakeupService">Reset</button>
+          </div>
+        </form>
+        <ul id="makeupServicesList" class="list" style="margin-top:16px"></ul>
+      </section>
+
+      <section class="panel" id="makeupBookingRequests" data-admin-page="bookings">
+        <div class="panel-head">
+          <h3 id="makeupBookings">Function Booking Requests <span class="meta" id="bookingPanelCount"></span></h3>
+          <p style="width:100%;margin:0;color:var(--muted);font-size:13px">Call the customer first. Mark them contacted after speaking, then confirm the booking.</p>
+        </div>
+        <form id="makeupBookingForm" class="hidden">
+          <input id="makeupBookingId" type="hidden">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px">
+            <label>Service
+              <select id="makeupBookingService"></select>
+            </label>
+            <label>Service name (if service was deleted)
+              <input id="makeupBookingServiceName" maxlength="120">
+            </label>
+            <label>Customer name *
+              <input id="makeupBookingCustomer" maxlength="120" required>
+            </label>
+            <label>Phone *
+              <input id="makeupBookingPhone" maxlength="40" required>
+            </label>
+            <label>Function type *
+              <input id="makeupBookingEventType" maxlength="120" required>
+            </label>
+            <label>Event date *
+              <input id="makeupBookingDate" type="date" required>
+            </label>
+            <label>Ready-by time *
+              <input id="makeupBookingTime" type="time" required>
+            </label>
+            <label>Status
+              <select id="makeupBookingStatus">
+                <option>Pending</option>
+                <option>Contacted</option>
+                <option>Confirmed</option>
+                <option>Completed</option>
+                <option>Cancelled</option>
+              </select>
+            </label>
+          </div>
+          <label>Venue *
+            <input id="makeupBookingVenue" maxlength="500" required>
+          </label>
+          <label>Notes
+            <textarea id="makeupBookingNotes" maxlength="2000"></textarea>
+          </label>
+          <div style="display:flex;gap:10px;margin-top:14px">
+            <button type="submit" class="btn-brand btn-sm">Save Booking</button>
+            <button type="button" class="btn-secondary btn-sm" id="cancelMakeupBookingEdit">Cancel Edit</button>
+          </div>
+        </form>
+        <ul id="makeupBookingsList" class="list" style="margin-top:16px"></ul>
+      </section>
+
+      <section class="panel" id="makeupPreviousWork" data-admin-page="previous-work">
+        <div class="panel-head">
+          <h3>Previous Makeup Work</h3>
+          <span class="meta">Add multiple photos or a full folder to keep each function together. No prices are displayed.</span>
+        </div>
+        <form id="portfolioForm">
+          <input id="portfolioId" type="hidden">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px">
+            <label>Title *
+              <input id="portfolioTitle" maxlength="160" placeholder="e.g. Bridal look for a wedding" required>
+            </label>
+            <label>Function type *
+              <input id="portfolioFunctionType" maxlength="120" placeholder="Wedding, reception, engagement…" required>
+            </label>
+            <label>Function date
+              <input id="portfolioEventDate" type="date">
+            </label>
+          </div>
+          <label>Function details
+            <textarea id="portfolioDetails" maxlength="2000" placeholder="Describe the look or the function"></textarea>
+          </label>
+          <label>Choose multiple photos
+            <input id="portfolioPhotoFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+          </label>
+          <label>Or choose a folder of photos
+            <input id="portfolioFolderFiles" type="file" accept="image/jpeg,image/png,image/webp" webkitdirectory directory multiple>
+          </label>
+          <label>Or upload one video
+            <input id="portfolioVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime">
+          </label>
+          <small style="color:var(--muted)">Photos are arranged by filename (1, 2, 10). JPG, PNG, WebP, MP4, WebM, or MOV; maximum 25 MB per file.</small>
+          <div id="portfolioMediaPreview" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:12px"></div>
+          <label style="display:flex;align-items:center;gap:8px">
+            <input id="portfolioActive" type="checkbox" checked style="width:auto">
+            Show this previous work on the public makeup page
+          </label>
+          <div style="display:flex;gap:10px;margin-top:14px">
+            <button type="submit" class="btn-brand btn-sm" id="savePortfolioEntry">Upload Previous Work</button>
+            <button type="button" class="btn-secondary btn-sm" id="resetPortfolioForm">Reset</button>
+          </div>
+        </form>
+        <ul id="portfolioList" class="list" style="margin-top:16px"></ul>
+        <section class="panel" style="margin-top:18px">
+          <div class="panel-head">
+            <h3>Portfolio Comments</h3>
+            <span class="meta">Edit, remove, or switch comments between public and private.</span>
+          </div>
+          <ul id="portfolioCommentsList" class="list"></ul>
+        </section>
+      </section>
+
+      <!-- Admin Users & Categories -->
+      <div class="grid-2" data-admin-page="settings">
+        <section class="panel">
+          <div class="panel-head">
+            <h3>Categories</h3>
+          </div>
+          <form id="categoryForm" style="display:flex; gap:10px; align-items:flex-end;">
+            <label style="flex:1; margin-top:0">New Category
+              <input id="categoryName" placeholder="e.g. Lehengas" required>
+            </label>
+            <button type="submit" class="btn-brand btn-sm" style="height:44px">Add</button>
+          </form>
+          <ul id="categoryList" class="list" style="margin-top:16px"></ul>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h3>Admin Access</h3>
+          </div>
+          <form id="adminUserForm">
+            <div style="display:flex; gap:10px;">
+              <label style="flex:1; margin-top:0">User
+                <input id="adminUserName" placeholder="username" required>
+              </label>
+              <label style="flex:1; margin-top:0">Password
+                <input id="adminUserPass" type="password" placeholder="min 4 chars" required>
+              </label>
+            </div>
+            <button type="submit" class="btn-brand btn-sm" style="margin-top:12px; width:100%">Create Admin</button>
+          </form>
+          <ul id="adminUserList" class="list" style="margin-top:16px"></ul>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const loginView = document.getElementById('loginView');
+    const adminView = document.getElementById('adminView');
+    const loginMsg = document.getElementById('loginMsg');
+    const productForm = document.getElementById('productForm');
+    const categoryForm = document.getElementById('categoryForm');
+    const adminUserForm = document.getElementById('adminUserForm');
+    const productList = document.getElementById('productList');
+    const categoryList = document.getElementById('categoryList');
+    const adminUserList = document.getElementById('adminUserList');
+    const productCategory = document.getElementById('productCategory');
+    const statsGrid = document.getElementById('statsGrid');
+    const lowStockList = document.getElementById('lowStockList');
+    const toast = document.getElementById('toast');
+    const imgPreview = document.getElementById('imgPreview');
+    const productImageUrl = document.getElementById('productImageUrl');
+    const makeupServiceForm = document.getElementById('makeupServiceForm');
+    const makeupBookingForm = document.getElementById('makeupBookingForm');
+    const makeupServicesList = document.getElementById('makeupServicesList');
+    const makeupBookingsList = document.getElementById('makeupBookingsList');
+    const portfolioForm = document.getElementById('portfolioForm');
+    const portfolioList = document.getElementById('portfolioList');
+    const portfolioCommentsList = document.getElementById('portfolioCommentsList');
+    const portfolioPhotoFiles = document.getElementById('portfolioPhotoFiles');
+    const portfolioFolderFiles = document.getElementById('portfolioFolderFiles');
+    const portfolioVideoFile = document.getElementById('portfolioVideoFile');
+    const portfolioMediaPreview = document.getElementById('portfolioMediaPreview');
+
+    let ALL_PRODUCTS = [];
+    let ALL_CATEGORIES = [];
+    let MAKEUP_SERVICES = [];
+    let MAKEUP_PORTFOLIO = [];
+    let MAKEUP_COMMENTS = [];
+    let selectedPortfolioFiles = [];
+    let portfolioMediaItems = [];
+    let portfolioPreviewObjectUrls = [];
+    let knownBookingIds = null;
+    let bookingPollTimer = null;
+    let bookingPollErrorNotified = false;
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[char]));
+    }
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => toast.classList.remove('show'), 2800);
+    }
+
+    function getAuthHeader() {
+      const user = localStorage.getItem('vmtrends_user');
+      const pass = localStorage.getItem('vmtrends_pass');
+      if (!user || !pass) return null;
+      return 'Basic ' + btoa(user + ':' + pass);
+    }
+
+    function setAuth(user, pass) {
+      localStorage.setItem('vmtrends_user', user);
+      localStorage.setItem('vmtrends_pass', pass);
+    }
+
+    function isLoggedIn() {
+      return Boolean(localStorage.getItem('vmtrends_user') && localStorage.getItem('vmtrends_pass'));
+    }
+
+    function showAdmin() {
+      loginView.classList.add('hidden');
+      adminView.classList.remove('hidden');
+      showAdminPage(window.location.hash.slice(1) || 'home', false);
+    }
+
+    function showLogin() {
+      adminView.classList.add('hidden');
+      loginView.classList.remove('hidden');
+    }
+
+    function showAdminPage(page, updateHash = true) {
+      const availablePages = new Set(
+        Array.from(document.querySelectorAll('[data-admin-page]'))
+          .map(section => section.dataset.adminPage)
+      );
+      const pageToShow = availablePages.has(page) ? page : 'home';
+      document.querySelectorAll('[data-admin-page]').forEach(section => {
+        section.classList.toggle('hidden', section.dataset.adminPage !== pageToShow);
+      });
+      document.querySelectorAll('[data-admin-page-link]').forEach(link => {
+        if (link.dataset.adminPageLink === pageToShow) {
+          link.setAttribute('aria-current', 'page');
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      });
+      if (updateHash && window.location.hash !== `#${pageToShow}`) {
+        window.history.replaceState(null, '', `#${pageToShow}`);
+      }
+      document.querySelector(`[data-admin-page="${pageToShow}"]`).scrollIntoView({ block: 'start' });
+    }
+
+    document.addEventListener('click', event => {
+      const link = event.target.closest('[data-admin-page-link]');
+      if (!link) return;
+      event.preventDefault();
+      showAdminPage(link.dataset.adminPageLink);
+    });
+
+    async function ajax(url, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      if (!headers.Authorization) {
+        const authHeader = getAuthHeader();
+        if (authHeader) headers.Authorization = authHeader;
+      }
+      const requestUrl = url.startsWith("/api/") ? window.VMTrendsApi.request(url) : url;
+      const res = await fetch(requestUrl, { ...options, headers });
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+      if (!res.ok) {
+        const error = new Error(data?.message || 'Request failed');
+        error.status = res.status;
+        throw error;
+      }
+      return data;
+    }
+
+    // Image URL live preview
+    productImageUrl.addEventListener('input', () => {
+      const url = productImageUrl.value.trim();
+      if (url) {
+        imgPreview.innerHTML = `<img src="${window.VMTrendsApi.asset(url)}" onerror="this.onerror=null;this.parentElement.innerHTML='<span>Broken</span>';">`;
+      } else {
+        imgPreview.innerHTML = '<span>No Image</span>';
+      }
+    });
+
+    const localImageSelect = document.getElementById('localImageSelect');
+    const imageFileInput = document.getElementById('imageFileInput');
+    const importPhotosBtn = document.getElementById('importPhotosBtn');
+
+    async function loadLocalImages() {
+      try {
+        const images = await ajax('/api/admin/local-images');
+        localImageSelect.innerHTML = '<option value="">-- Choose from uploaded photos (images/) --</option>' +
+          images.map(img => `<option value="${img.url}">${img.filename}</option>`).join('');
+      } catch (e) {
+        showToast('Could not load photos: ' + e.message);
+      }
+    }
+
+    importPhotosBtn.addEventListener('click', async () => {
+      try {
+        const images = await ajax('/api/admin/local-images');
+        if (!images.length) {
+          showToast('No photos found in the images folder.');
+          return;
+        }
+        if (!window.confirm(`Add ${images.length} photos not already in the catalog as price-on-request designs?`)) return;
+        importPhotosBtn.disabled = true;
+        const result = await ajax('/api/admin/import-local-images', { method: 'POST' });
+        showToast(`Added ${result.imported} designs; skipped ${result.skipped} already in the catalog.`);
+        await loadAll();
+      } catch (e) {
+        showToast('Photo import failed: ' + e.message);
+      } finally {
+        importPhotosBtn.disabled = false;
+      }
+    });
+
+    localImageSelect.addEventListener('change', () => {
+      if (localImageSelect.value) {
+        productImageUrl.value = localImageSelect.value;
+        productImageUrl.dispatchEvent(new Event('input'));
+      }
+    });
+
+    imageFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      showToast('Uploading photo...');
+
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const res = await ajax('/api/admin/upload-image', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filename: file.name, data: reader.result })
+          });
+          productImageUrl.value = res.url;
+          productImageUrl.dispatchEvent(new Event('input'));
+          showToast('Photo uploaded and set!');
+          await loadLocalImages();
+        } catch (err) {
+          showToast('Upload failed: ' + err.message);
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('loginBtn').addEventListener('click', async () => {
+      const user = document.getElementById('user').value.trim();
+      const pass = document.getElementById('pass').value.trim();
+      setAuth(user, pass);
+      loginMsg.textContent = 'Verifying...';
+      try {
+        await ajax('/api/admin/users');
+        loginMsg.textContent = '';
+        showAdmin();
+        await loadAll();
+        startBookingNotifications();
+        showToast('Logged in successfully');
+      } catch (err) {
+        loginMsg.textContent = 'Invalid username or password';
+        localStorage.removeItem('vmtrends_user');
+        localStorage.removeItem('vmtrends_pass');
+      }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      if (bookingPollTimer) clearInterval(bookingPollTimer);
+      bookingPollTimer = null;
+      localStorage.removeItem('vmtrends_user');
+      localStorage.removeItem('vmtrends_pass');
+      showLogin();
+      showToast('Logged out');
+    });
+
+    async function loadCategories() {
+      ALL_CATEGORIES = await ajax('/api/categories');
+      productCategory.innerHTML = ALL_CATEGORIES.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      
+      const filterSelect = document.getElementById('productFilterCat');
+      filterSelect.innerHTML = '<option value="All">All Categories</option>' + ALL_CATEGORIES.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+
+      categoryList.innerHTML = ALL_CATEGORIES.map(c => `
+        <li class="list-item" style="padding:10px 14px">
+          <span style="font-weight:600">${c.name}</span>
+          <button class="btn-danger btn-sm" data-cat-id="${c.id}" type="button">Delete</button>
+        </li>
+      `).join('');
+    }
+
+    async function loadSummary() {
+      const summary = await ajax('/api/admin/summary');
+      statsGrid.innerHTML = `
+        <div class="stat-card">
+          <div class="label">Total Products</div>
+          <div class="value">${summary.totalProducts}</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Categories</div>
+          <div class="value">${summary.totalCategories}</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Total Stock Units</div>
+          <div class="value">${summary.totalInventory}</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Low Stock Items</div>
+          <div class="value" style="color:${summary.lowStockCount > 0 ? 'var(--danger)' : 'var(--ok)'}">${summary.lowStockCount}</div>
+        </div>
+      `;
+
+      const lowStock = await ajax('/api/admin/low-stock');
+      lowStockList.innerHTML = lowStock.length
+        ? lowStock.map(item => `
+          <li class="list-item" style="padding:10px 14px">
+            <div>
+              <strong>${item.name}</strong> <span class="meta">(${item.category || 'Uncategorized'})</span>
+            </div>
+            <span class="stock-badge ${item.total === 0 ? 'out' : 'low'}">${item.total === 0 ? 'Out of stock' : item.total + ' left'}</span>
+          </li>
+        `).join('')
+        : '<li style="color:var(--muted);font-size:14px;padding:8px 0">All inventory levels are healthy!</li>';
+    }
+
+    function renderFilteredProducts() {
+      const q = document.getElementById('productSearch').value.toLowerCase().trim();
+      const cat = document.getElementById('productFilterCat').value;
+
+      const filtered = ALL_PRODUCTS.filter(p => {
+        const matchName = (p.name || '').toLowerCase().includes(q);
+        const matchCat = cat === 'All' || (p.category?.name === cat);
+        return matchName && matchCat;
+      });
+
+      document.getElementById('productsCount').textContent = filtered.length;
+
+      if (!filtered.length) {
+        productList.innerHTML = '<li style="text-align:center;padding:24px;color:var(--muted)">No products found matching filters.</li>';
+        return;
+      }
+
+      productList.innerHTML = filtered.map(product => {
+        const stock = product.sizeStock || {};
+        const hasStockInfo = Object.keys(stock).length > 0;
+        const totalStock = Object.values(stock).reduce((s, v) => s + Number(v || 0), 0);
+        const badgeClass = !hasStockInfo ? 'low' : (totalStock === 0 ? 'out' : (totalStock <= 5 ? 'low' : 'ok'));
+        const badgeText = !hasStockInfo ? 'Availability not set' : (totalStock === 0 ? 'Out of Stock' : (totalStock <= 5 ? `${totalStock} Left (Low)` : `${totalStock} In Stock`));
+
+        return `
+          <li class="list-item">
+            <div class="list-item-main">
+              <div class="thumb">
+                ${product.imageUrl ? `<img src="${window.VMTrendsApi.asset(product.imageUrl)}" alt="${product.name}" onerror="this.onerror=null;this.parentElement.innerHTML='👗'">` : '👗'}
+              </div>
+              <div>
+                <strong>${product.name}</strong>
+                <div class="meta">
+                  ${product.price == null ? 'Price on request' : `₹${product.price.toLocaleString('en-IN')}`} ${product.oldPrice ? `(MRP ₹${product.oldPrice.toLocaleString('en-IN')})` : ''} •
+                  ${product.category?.name || 'Uncategorized'} ${product.tag ? `• [${product.tag}]` : ''}
+                  ${product.createdAt ? `• Added: ${new Date(product.createdAt).toLocaleDateString('en-IN', {day:'numeric',month:'short',year:'numeric'})}` : ''}
+                </div>
+                <div style="margin-top:4px">
+                  <span class="stock-badge ${badgeClass}">${badgeText}</span>
+                  <span class="meta" style="margin-left:8px">${JSON.stringify(product.sizeStock || {})}</span>
+                </div>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button type="button" data-edit-id="${product.id}" class="btn-secondary btn-sm">Edit</button>
+              <button type="button" data-delete-id="${product.id}" class="btn-danger btn-sm">Delete</button>
+            </div>
+          </li>
+        `;
+      }).join('');
+    }
+
+    async function loadProducts() {
+      ALL_PRODUCTS = await ajax('/api/admin/products');
+      renderFilteredProducts();
+    }
+
+    document.getElementById('productSearch').addEventListener('input', renderFilteredProducts);
+    document.getElementById('productFilterCat').addEventListener('change', renderFilteredProducts);
+
+    async function loadAdminUsers() {
+      const users = await ajax('/api/admin/users');
+      adminUserList.innerHTML = users.map(user => `
+        <li class="list-item" style="padding:10px 14px">
+          <span><strong>${user.username}</strong> <span class="meta">(${user.role})</span></span>
+          <button class="btn-danger btn-sm" data-admin-user-id="${user.id}" type="button">Delete</button>
+        </li>
+      `).join('');
+    }
+
+    async function loadMakeupServices() {
+      MAKEUP_SERVICES = await ajax('/api/admin/makeup/services');
+      document.getElementById('homeServicesCount').textContent = MAKEUP_SERVICES.length;
+      const options = MAKEUP_SERVICES.map(service =>
+        `<option value="${service.id}">${escapeHtml(service.name)}${service.active ? '' : ' (hidden)'}</option>`
+      ).join('');
+      document.getElementById('makeupBookingService').innerHTML =
+        '<option value="">Use saved service name</option>' + options;
+      makeupServicesList.innerHTML = MAKEUP_SERVICES.length
+        ? MAKEUP_SERVICES.map(service => `
+          <li class="list-item">
+            <div class="list-item-main">
+              <div>
+                <strong>${escapeHtml(service.name)}</strong>
+                <div class="meta">${escapeHtml(service.description || 'No description')}</div>
+                <span class="stock-badge ${service.active ? 'ok' : 'out'}">${service.active ? 'Shown on booking page' : 'Hidden'}</span>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button type="button" class="btn-secondary btn-sm" data-edit-makeup-service="${service.id}">Edit</button>
+              <button type="button" class="btn-danger btn-sm" data-delete-makeup-service="${service.id}">Delete</button>
+            </div>
+          </li>
+        `).join('')
+        : '<li style="padding:16px;color:var(--muted)">No makeup services yet.</li>';
+    }
+
+    function renderPortfolioPreview(items) {
+      portfolioPreviewObjectUrls.forEach(url => URL.revokeObjectURL(url));
+      portfolioPreviewObjectUrls = [];
+      portfolioMediaPreview.innerHTML = items.map((item, index) => {
+        const url = item.file ? URL.createObjectURL(item.file) : window.VMTrendsApi.asset(item.url);
+        if (item.file) portfolioPreviewObjectUrls.push(url);
+        const label = item.file?.name || `Previous makeup work photo ${index + 1}`;
+        const preview = item.type === 'video'
+          ? `<video src="${escapeHtml(url)}" controls preload="metadata" playsinline aria-label="${escapeHtml(label)}" style="width:100%;height:130px;object-fit:cover;border-radius:8px;background:#1a1224"></video>`
+          : `<img src="${escapeHtml(url)}" alt="${escapeHtml(label)}" style="width:100%;height:130px;object-fit:cover;border-radius:8px;background:#1a1224">`;
+        return `<div style="position:relative">${preview}<span style="position:absolute;top:6px;left:6px;padding:2px 7px;border-radius:999px;background:rgba(26,18,36,.82);color:white;font-size:12px">${index + 1}</span></div>`;
+      }).join('');
+    }
+
+    async function loadMakeupPortfolio() {
+      MAKEUP_PORTFOLIO = await ajax('/api/admin/makeup/portfolio');
+      document.getElementById('homePortfolioCount').textContent = MAKEUP_PORTFOLIO.length;
+      portfolioList.innerHTML = MAKEUP_PORTFOLIO.length
+        ? MAKEUP_PORTFOLIO.map(item => `
+          <li class="list-item">
+            <div class="list-item-main">
+              <div class="thumb">
+                ${item.mediaType === 'video'
+                  ? '<span aria-label="Video">▶</span>'
+                  : `<img src="${escapeHtml(window.VMTrendsApi.asset(item.mediaUrl))}" alt="${escapeHtml(item.title)}">`}
+              </div>
+              <div>
+                <strong>${escapeHtml(item.title)}</strong>
+                <div class="meta">${escapeHtml(item.functionType)}${item.eventDate ? ` · ${escapeHtml(String(item.eventDate).slice(0, 10))}` : ''}</div>
+                <div class="meta">${(item.mediaItems || []).length || 1} ${item.mediaType === 'video' && (item.mediaItems || []).length <= 1 ? 'video' : 'photo'}${((item.mediaItems || []).length || 1) === 1 ? '' : 's'}</div>
+                ${item.details ? `<div class="meta">${escapeHtml(item.details)}</div>` : ''}
+                <span class="stock-badge ${item.active ? 'ok' : 'out'}">${item.active ? 'Shown publicly' : 'Hidden'}</span>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button type="button" class="btn-secondary btn-sm" data-edit-portfolio="${item.id}">Edit</button>
+              <button type="button" class="btn-danger btn-sm" data-delete-portfolio="${item.id}">Delete</button>
+            </div>
+          </li>
+        `).join('')
+        : '<li style="padding:16px;color:var(--muted)">No previous makeup work uploaded yet.</li>';
+      await loadPortfolioComments();
+    }
+
+    async function loadPortfolioComments() {
+      MAKEUP_COMMENTS = await ajax('/api/admin/makeup/comments');
+      portfolioCommentsList.innerHTML = MAKEUP_COMMENTS.length
+        ? MAKEUP_COMMENTS.map(comment => `
+          <li class="list-item">
+            <div class="list-item-main">
+              <div>
+                <strong>${escapeHtml(comment.name)}</strong>
+                <div class="meta">${escapeHtml(comment.portfolioTitle)} · ${comment.createdAt ? escapeHtml(String(comment.createdAt)) : ''}</div>
+                <div style="margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(comment.text)}</div>
+                <span class="stock-badge ${comment.isPublic ? 'ok' : 'out'}">${comment.isPublic ? 'Public' : 'Private'}</span>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn-secondary btn-sm" data-comment-visibility="${comment.id}">${comment.isPublic ? 'Make Private' : 'Make Public'}</button>
+              <button type="button" class="btn-secondary btn-sm" data-edit-comment="${comment.id}">Edit</button>
+              <button type="button" class="btn-danger btn-sm" data-delete-comment="${comment.id}">Delete</button>
+            </div>
+          </li>
+        `).join('')
+        : '<li style="padding:16px;color:var(--muted)">No comments have been posted yet.</li>';
+    }
+
+    async function loadMakeupBookings() {
+      const bookings = await ajax('/api/admin/makeup/bookings');
+      const previousIds = knownBookingIds;
+      const currentIds = new Set(bookings.map(booking => booking.id));
+      const newRequests = previousIds
+        ? bookings.filter(booking => booking.status === 'Pending' && !previousIds.has(booking.id))
+        : [];
+      knownBookingIds = currentIds;
+      const pendingCount = bookings.filter(booking => booking.status === 'Pending').length;
+      document.getElementById('homeBookingsCount').textContent = pendingCount;
+      document.getElementById('pendingBookingCount').textContent = pendingCount || '';
+      document.getElementById('bookingPanelCount').textContent =
+        pendingCount ? `· ${pendingCount} awaiting a call` : '';
+      makeupBookingsList.innerHTML = bookings.length
+        ? bookings.map(booking => `
+          <li class="list-item">
+            <div class="list-item-main">
+              <div>
+                <strong>#${booking.id} · ${escapeHtml(booking.customerName)} — ${escapeHtml(booking.serviceName)}</strong>
+                <div class="meta">${escapeHtml(booking.eventType)} · ${escapeHtml(booking.eventDate)} at ${escapeHtml(booking.eventTime)}</div>
+                <div class="meta">${escapeHtml(booking.phone)} · ${escapeHtml(booking.venue)}</div>
+                ${booking.notes ? `<div class="meta">${escapeHtml(booking.notes)}</div>` : ''}
+                <span class="stock-badge ${booking.status === 'Confirmed' || booking.status === 'Completed' ? 'ok' : (booking.status === 'Cancelled' ? 'out' : 'low')}">${escapeHtml(booking.status)}</span>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <a class="btn-secondary btn-sm" href="tel:${escapeHtml(String(booking.phone).replace(/[^\d+]/g, ''))}">Call customer</a>
+              ${booking.status === 'Pending' ? `<button type="button" class="btn-brand btn-sm" data-booking-status="${booking.id}" data-next-status="Contacted">Mark Contacted</button>` : ''}
+              ${booking.status === 'Contacted' ? `<button type="button" class="btn-brand btn-sm" data-booking-status="${booking.id}" data-next-status="Confirmed">Confirm after call</button>` : ''}
+              <button type="button" class="btn-secondary btn-sm" data-edit-makeup-booking="${booking.id}">Edit</button>
+              <button type="button" class="btn-danger btn-sm" data-delete-makeup-booking="${booking.id}">Delete</button>
+            </div>
+          </li>
+        `).join('')
+        : '<li style="padding:16px;color:var(--muted)">No makeup bookings yet.</li>';
+      makeupBookingsList._items = bookings;
+      bookingPollErrorNotified = false;
+      for (const booking of newRequests) {
+        showToast(`New function booking from ${booking.customerName}`);
+        if ('Notification' in window && Notification.permission === 'granted') {
+          const notification = new Notification('New VMTrends function booking', {
+            body: `${booking.customerName} · ${booking.serviceName} · ${booking.eventDate}`,
+            tag: `makeup-booking-${booking.id}`
+          });
+          notification.onclick = () => {
+            window.focus();
+            showAdminPage('bookings');
+            notification.close();
+          };
+        }
+      }
+    }
+
+    function startBookingNotifications() {
+      if (bookingPollTimer) clearInterval(bookingPollTimer);
+      bookingPollTimer = setInterval(async () => {
+        try {
+          await loadMakeupBookings();
+        } catch (error) {
+          if (!bookingPollErrorNotified) {
+            showToast('Booking notifications paused: ' + error.message);
+            bookingPollErrorNotified = true;
+          }
+        }
+      }, 30000);
+    }
+
+    async function loadAll() {
+      await loadSummary();
+      await loadCategories();
+      await loadLocalImages();
+      await loadAdminUsers();
+      await loadProducts();
+      await loadMakeupServices();
+      await loadMakeupBookings();
+      await loadMakeupPortfolio();
+    }
+
+    function resetPortfolioForm() {
+      portfolioForm.reset();
+      document.getElementById('portfolioId').value = '';
+      document.getElementById('portfolioActive').checked = true;
+      document.getElementById('savePortfolioEntry').textContent = 'Upload Previous Work';
+      selectedPortfolioFiles = [];
+      portfolioMediaItems = [];
+      renderPortfolioPreview([]);
+    }
+
+    function selectPortfolioFiles(files, input) {
+      const selected = Array.from(files).sort((a, b) =>
+        (a.webkitRelativePath || a.name).localeCompare(
+          b.webkitRelativePath || b.name,
+          undefined,
+          { numeric: true, sensitivity: 'base' }
+        )
+      );
+      if (!selected.length) return;
+      const isVideo = selected.length === 1 && selected[0].type.startsWith('video/');
+      const allowedTypes = isVideo
+        ? ['video/mp4', 'video/webm', 'video/quicktime']
+        : ['image/jpeg', 'image/png', 'image/webp'];
+      if (selected.some(file => !allowedTypes.includes(file.type))) {
+        showToast('Choose photos only, or select a single MP4, WebM, or MOV video.');
+        input.value = '';
+        return;
+      }
+      if (selected.some(file => file.size > 25 * 1024 * 1024)) {
+        showToast('Each photo or video must be no larger than 25 MB.');
+        input.value = '';
+        return;
+      }
+      [portfolioPhotoFiles, portfolioFolderFiles, portfolioVideoFile]
+        .filter(otherInput => otherInput !== input)
+        .forEach(otherInput => { otherInput.value = ''; });
+      selectedPortfolioFiles = selected;
+      portfolioMediaItems = [];
+      renderPortfolioPreview(selected.map(file => ({
+        file,
+        type: file.type.startsWith('video/') ? 'video' : 'image'
+      })));
+    }
+
+    [portfolioPhotoFiles, portfolioFolderFiles, portfolioVideoFile].forEach(input => {
+      input.addEventListener('change', () => selectPortfolioFiles(input.files, input));
+    });
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
+        reader.onload = () => resolve(reader.result);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById('resetPortfolioForm').addEventListener('click', resetPortfolioForm);
+
+    portfolioForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const id = document.getElementById('portfolioId').value;
+      if (!selectedPortfolioFiles.length && !portfolioMediaItems.length) {
+        showToast('Choose photos, a folder, or a video before saving.');
+        return;
+      }
+      const saveButton = document.getElementById('savePortfolioEntry');
+      saveButton.disabled = true;
+      try {
+        const uploadedItems = [];
+        for (let index = 0; index < selectedPortfolioFiles.length; index += 1) {
+          saveButton.textContent = `Uploading ${index + 1} of ${selectedPortfolioFiles.length}…`;
+          const file = selectedPortfolioFiles[index];
+          const uploaded = await ajax('/api/admin/makeup/portfolio/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ data: await readFileAsDataUrl(file) })
+          });
+          uploadedItems.push({ url: uploaded.mediaUrl, type: uploaded.mediaType });
+        }
+        const mediaItems = uploadedItems.length ? uploadedItems : portfolioMediaItems;
+        const payload = {
+          title: document.getElementById('portfolioTitle').value.trim(),
+          functionType: document.getElementById('portfolioFunctionType').value.trim(),
+          eventDate: document.getElementById('portfolioEventDate').value || null,
+          details: document.getElementById('portfolioDetails').value.trim(),
+          mediaItems,
+          active: document.getElementById('portfolioActive').checked
+        };
+        saveButton.textContent = 'Saving…';
+        await ajax(id ? `/api/admin/makeup/portfolio/${id}` : '/api/admin/makeup/portfolio', {
+          method: id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        resetPortfolioForm();
+        await loadMakeupPortfolio();
+        showToast(id ? 'Previous work updated' : 'Previous work added to the makeup page');
+      } catch (error) {
+        showToast(error.message);
+      } finally {
+        saveButton.disabled = false;
+        saveButton.textContent = document.getElementById('portfolioId').value
+          ? 'Update Previous Work'
+          : 'Upload Previous Work';
+      }
+    });
+
+    portfolioList.addEventListener('click', async event => {
+      const editButton = event.target.closest('[data-edit-portfolio]');
+      if (editButton) {
+        const item = MAKEUP_PORTFOLIO.find(entry => entry.id === Number(editButton.dataset.editPortfolio));
+        if (!item) return;
+        document.getElementById('portfolioId').value = item.id;
+        document.getElementById('portfolioTitle').value = item.title;
+        document.getElementById('portfolioFunctionType').value = item.functionType;
+        document.getElementById('portfolioEventDate').value = item.eventDate ? String(item.eventDate).slice(0, 10) : '';
+        document.getElementById('portfolioDetails').value = item.details || '';
+        portfolioMediaItems = item.mediaItems?.length
+          ? item.mediaItems
+          : [{ url: item.mediaUrl, type: item.mediaType }];
+        selectedPortfolioFiles = [];
+        document.getElementById('portfolioActive').checked = item.active;
+        document.getElementById('savePortfolioEntry').textContent = 'Update Previous Work';
+        renderPortfolioPreview(portfolioMediaItems);
+        portfolioForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      const deleteButton = event.target.closest('[data-delete-portfolio]');
+      if (!deleteButton || !confirm('Delete this previous makeup work entry and its uploaded media?')) return;
+      try {
+        await ajax(`/api/admin/makeup/portfolio/${deleteButton.dataset.deletePortfolio}`, { method: 'DELETE' });
+        await loadMakeupPortfolio();
+        showToast('Previous work deleted');
+      } catch (error) {
+        showToast(error.message);
+      }
+    });
+
+    portfolioCommentsList.addEventListener('click', async event => {
+      const visibilityButton = event.target.closest('[data-comment-visibility]');
+      const editButton = event.target.closest('[data-edit-comment]');
+      const deleteButton = event.target.closest('[data-delete-comment]');
+      const button = visibilityButton || editButton || deleteButton;
+      if (!button) return;
+
+      const comment = MAKEUP_COMMENTS.find(item => item.id === Number(button.dataset.commentVisibility || button.dataset.editComment || button.dataset.deleteComment));
+      if (!comment) return;
+
+      try {
+        if (visibilityButton) {
+          await ajax(`/api/admin/makeup/comments/${comment.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: comment.name,
+              comment: comment.text,
+              isPublic: !comment.isPublic
+            })
+          });
+          await loadPortfolioComments();
+          showToast(comment.isPublic ? 'Comment made private' : 'Comment made public');
+          return;
+        }
+
+        if (editButton) {
+          const name = prompt('Edit commenter name:', comment.name);
+          if (name === null) return;
+          const text = prompt('Edit comment:', comment.text);
+          if (text === null) return;
+          await ajax(`/api/admin/makeup/comments/${comment.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, comment: text, isPublic: Boolean(comment.isPublic) })
+          });
+          await loadPortfolioComments();
+          showToast('Comment updated');
+          return;
+        }
+
+        if (!confirm('Delete this comment permanently?')) return;
+        await ajax(`/api/admin/makeup/comments/${comment.id}`, { method: 'DELETE' });
+        await loadPortfolioComments();
+        showToast('Comment deleted');
+      } catch (error) {
+        showToast(error.message);
+      }
+    });
+
+    function resetMakeupServiceForm() {
+      makeupServiceForm.reset();
+      document.getElementById('makeupServiceId').value = '';
+      document.getElementById('makeupServiceActive').checked = true;
+      document.getElementById('saveMakeupService').textContent = 'Add Service';
+    }
+
+    makeupServiceForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const id = document.getElementById('makeupServiceId').value;
+      const payload = {
+        name: document.getElementById('makeupServiceName').value.trim(),
+        description: document.getElementById('makeupServiceDescription').value.trim(),
+        imageUrl: document.getElementById('makeupServiceImage').value.trim(),
+        active: document.getElementById('makeupServiceActive').checked
+      };
+      try {
+        await ajax(id ? `/api/admin/makeup/services/${id}` : '/api/admin/makeup/services', {
+          method: id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        resetMakeupServiceForm();
+        await loadMakeupServices();
+        showToast(id ? 'Makeup service updated' : 'Makeup service added');
+      } catch (error) {
+        showToast(error.message);
+      }
+    });
+
+    document.getElementById('resetMakeupService').addEventListener('click', resetMakeupServiceForm);
+    makeupServicesList.addEventListener('click', async event => {
+      const editButton = event.target.closest('[data-edit-makeup-service]');
+      if (editButton) {
+        const service = MAKEUP_SERVICES.find(item => item.id === Number(editButton.dataset.editMakeupService));
+        if (!service) return;
+        document.getElementById('makeupServiceId').value = service.id;
+        document.getElementById('makeupServiceName').value = service.name;
+        document.getElementById('makeupServiceDescription').value = service.description || '';
+        document.getElementById('makeupServiceImage').value = service.imageUrl || '';
+        document.getElementById('makeupServiceActive').checked = service.active;
+        document.getElementById('saveMakeupService').textContent = 'Update Service';
+        makeupServiceForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      const deleteButton = event.target.closest('[data-delete-makeup-service]');
+      if (!deleteButton || !confirm('Delete this makeup service? Existing booking requests will be kept.')) return;
+      try {
+        await ajax(`/api/admin/makeup/services/${deleteButton.dataset.deleteMakeupService}`, { method: 'DELETE' });
+        await loadMakeupServices();
+        await loadMakeupBookings();
+        showToast('Makeup service deleted');
+      } catch (error) {
+        showToast(error.message);
+      }
+    });
+
+    function resetMakeupBookingForm() {
+      makeupBookingForm.reset();
+      document.getElementById('makeupBookingId').value = '';
+      makeupBookingForm.classList.add('hidden');
+    }
+
+    document.getElementById('cancelMakeupBookingEdit').addEventListener('click', resetMakeupBookingForm);
+    makeupBookingsList.addEventListener('click', async event => {
+      const bookings = makeupBookingsList._items || [];
+      const statusButton = event.target.closest('[data-booking-status]');
+      if (statusButton) {
+        const booking = bookings.find(item => item.id === Number(statusButton.dataset.bookingStatus));
+        if (!booking) return;
+        const nextStatus = statusButton.dataset.nextStatus;
+        const prompt = nextStatus === 'Contacted'
+          ? `Confirm that you have called and spoken with ${booking.customerName}.`
+          : `Confirm that ${booking.customerName}'s function booking has been agreed by phone.`;
+        if (!confirm(prompt)) return;
+        const payload = {
+          serviceId: booking.serviceId,
+          serviceName: booking.serviceName,
+          customerName: booking.customerName,
+          phone: booking.phone,
+          eventType: booking.eventType,
+          eventDate: String(booking.eventDate).slice(0, 10),
+          eventTime: String(booking.eventTime).slice(0, 5),
+          venue: booking.venue,
+          notes: booking.notes || '',
+          status: nextStatus
+        };
+        try {
+          await ajax(`/api/admin/makeup/bookings/${booking.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          await loadMakeupBookings();
+          showToast(nextStatus === 'Contacted' ? 'Marked contacted. Confirm after agreeing by phone.' : 'Booking confirmed');
+        } catch (error) {
+          showToast(error.message);
+        }
+        return;
+      }
+      const editButton = event.target.closest('[data-edit-makeup-booking]');
+      if (editButton) {
+        const booking = bookings.find(item => item.id === Number(editButton.dataset.editMakeupBooking));
+        if (!booking) return;
+        makeupBookingForm.classList.remove('hidden');
+        document.getElementById('makeupBookingId').value = booking.id;
+        document.getElementById('makeupBookingService').value = booking.serviceId == null ? '' : String(booking.serviceId);
+        document.getElementById('makeupBookingServiceName').value = booking.serviceName;
+        document.getElementById('makeupBookingCustomer').value = booking.customerName;
+        document.getElementById('makeupBookingPhone').value = booking.phone;
+        document.getElementById('makeupBookingEventType').value = booking.eventType;
+        document.getElementById('makeupBookingDate').value = String(booking.eventDate).slice(0, 10);
+        document.getElementById('makeupBookingTime').value = String(booking.eventTime).slice(0, 5);
+        document.getElementById('makeupBookingVenue').value = booking.venue;
+        document.getElementById('makeupBookingNotes').value = booking.notes || '';
+        document.getElementById('makeupBookingStatus').value = booking.status;
+        makeupBookingForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      const deleteButton = event.target.closest('[data-delete-makeup-booking]');
+      if (!deleteButton || !confirm('Permanently delete this booking request?')) return;
+      try {
+        await ajax(`/api/admin/makeup/bookings/${deleteButton.dataset.deleteMakeupBooking}`, { method: 'DELETE' });
+        await loadMakeupBookings();
+        showToast('Booking deleted');
+      } catch (error) {
+        showToast(error.message);
+      }
+    });
+
+    makeupBookingForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const id = document.getElementById('makeupBookingId').value;
+      const serviceId = document.getElementById('makeupBookingService').value;
+      const payload = {
+        serviceId: serviceId ? Number(serviceId) : null,
+        serviceName: document.getElementById('makeupBookingServiceName').value.trim(),
+        customerName: document.getElementById('makeupBookingCustomer').value.trim(),
+        phone: document.getElementById('makeupBookingPhone').value.trim(),
+        eventType: document.getElementById('makeupBookingEventType').value.trim(),
+        eventDate: document.getElementById('makeupBookingDate').value,
+        eventTime: document.getElementById('makeupBookingTime').value,
+        venue: document.getElementById('makeupBookingVenue').value.trim(),
+        notes: document.getElementById('makeupBookingNotes').value.trim(),
+        status: document.getElementById('makeupBookingStatus').value
+      };
+      try {
+        await ajax(`/api/admin/makeup/bookings/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        resetMakeupBookingForm();
+        await loadMakeupBookings();
+        showToast('Booking updated');
+      } catch (error) {
+        showToast(error.message);
+      }
+    });
+
+    // Category deletion
+    categoryList.addEventListener('click', async (event) => {
+      const button = event.target.closest('[data-cat-id]');
+      if (!button) return;
+      if (!confirm('Are you sure you want to delete this category?')) return;
+      try {
+        await ajax(`/api/categories/${button.dataset.catId}`, { method: 'DELETE' });
+        showToast('Category deleted');
+        await loadAll();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    // Product actions: Edit & Delete
+    productList.addEventListener('click', async (event) => {
+      const deleteBtn = event.target.closest('[data-delete-id]');
+      if (deleteBtn) {
+        if (!confirm('Are you sure you want to remove this product?')) return;
+        try {
+          await ajax(`/api/products/${deleteBtn.dataset.deleteId}`, { method: 'DELETE' });
+          showToast('Product deleted');
+          await loadAll();
+        } catch (err) {
+          showToast(err.message);
+        }
+        return;
+      }
+
+      const editBtn = event.target.closest('[data-edit-id]');
+      if (editBtn) {
+        const product = ALL_PRODUCTS.find((p) => p.id === Number(editBtn.dataset.editId));
+        if (!product) return;
+        document.getElementById('formTitle').textContent = 'Edit Product #' + product.id;
+        document.getElementById('saveProductBtn').textContent = 'Update Product';
+        document.getElementById('productId').value = product.id;
+        document.getElementById('productName').value = product.name;
+        document.getElementById('productDescription').value = product.description || '';
+        document.getElementById('productImageUrl').value = product.imageUrl || '';
+        document.getElementById('productPrice').value = product.price;
+        document.getElementById('productOldPrice').value = product.oldPrice || '';
+        document.getElementById('productTag').value = product.tag || '';
+        document.getElementById('productCategory').value = String(product.category?.id || '');
+        document.getElementById('productSizeStock').value = JSON.stringify(product.sizeStock || {}, null, 2);
+        productImageUrl.dispatchEvent(new Event('input'));
+        window.scrollTo({ top: productForm.offsetTop - 40, behavior: 'smooth' });
+      }
+    });
+
+    // Admin user deletion
+    adminUserList.addEventListener('click', async (event) => {
+      const button = event.target.closest('[data-admin-user-id]');
+      if (!button) return;
+      if (!confirm('Delete this admin user?')) return;
+      try {
+        await ajax(`/api/admin/users/${button.dataset.adminUserId}`, { method: 'DELETE' });
+        showToast('Admin user deleted');
+        await loadAll();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    // Forms handling
+    adminUserForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const username = document.getElementById('adminUserName').value.trim();
+      const password = document.getElementById('adminUserPass').value.trim();
+
+      try {
+        await ajax('/api/admin/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        adminUserForm.reset();
+        showToast('New admin created!');
+        await loadAdminUsers();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    categoryForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const name = document.getElementById('categoryName').value.trim();
+      if (!name) return;
+      try {
+        await ajax('/api/categories', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name })
+        });
+        document.getElementById('categoryName').value = '';
+        showToast(`Category "${name}" created`);
+        await loadAll();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    productForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const id = document.getElementById('productId').value;
+      let sizeStock = {};
+      const rawStock = document.getElementById('productSizeStock').value.trim();
+      if (rawStock) {
+        try {
+          sizeStock = JSON.parse(rawStock);
+        } catch {
+          showToast('Size stock must be valid JSON format (e.g. {"M": 5})');
+          return;
+        }
+      }
+
+      const payload = {
+        name: document.getElementById('productName').value.trim(),
+        description: document.getElementById('productDescription').value.trim(),
+        imageUrl: document.getElementById('productImageUrl').value.trim(),
+        price: document.getElementById('productPrice').value ? Number(document.getElementById('productPrice').value) : null,
+        oldPrice: document.getElementById('productOldPrice').value ? Number(document.getElementById('productOldPrice').value) : null,
+        tag: document.getElementById('productTag').value.trim() || null,
+        category: { id: Number(document.getElementById('productCategory').value) },
+        sizeStock: sizeStock
+      };
+
+      try {
+        if (id) {
+          await ajax(`/api/products/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          showToast('Product updated successfully!');
+        } else {
+          await ajax('/api/products', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          showToast('New product added to catalog!');
+        }
+        resetProductForm();
+        await loadAll();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    function resetProductForm() {
+      productForm.reset();
+      document.getElementById('productId').value = '';
+      document.getElementById('formTitle').textContent = 'Add New Product';
+      document.getElementById('saveProductBtn').textContent = 'Save Product';
+      localImageSelect.value = '';
+      imgPreview.innerHTML = '<span>No Image</span>';
+    }
+
+    document.getElementById('resetForm').addEventListener('click', resetProductForm);
+
+    // Initial check
+    if (isLoggedIn()) {
+      showAdmin();
+      loadAll().then(() => {
+        startBookingNotifications();
+      }).catch((err) => {
+        if (err.status === 401) {
+          localStorage.removeItem('vmtrends_user');
+          localStorage.removeItem('vmtrends_pass');
+          showLogin();
+          loginMsg.textContent = 'Please sign in again.';
+        } else {
+          showToast(err.message);
+        }
+      });
+    } else {
+      showLogin();
+    }
+  </script>
+</body>
+</html>
