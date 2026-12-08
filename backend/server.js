@@ -49,6 +49,33 @@ app.use((req, res, next) => {
   next();
 });
 
+if (process.env.FRONTEND_URL) {
+  allowedOrigins.add(process.env.FRONTEND_URL.replace(/\/$/, ""));
+}
+
+app.use((req, res, next) => {
+  const origin = req.get("Origin");
+
+  if (origin && allowedOrigins.has(origin.replace(/\/$/, ""))) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader(
+      "Access-Control-Allow-Methods",
+      "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+    );
+    res.setHeader(
+      "Access-Control-Allow-Headers",
+      "Authorization, Content-Type"
+    );
+  }
+
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(204);
+  }
+
+  next();
+});
+
 app.use(express.json({ limit: "50mb" }));
 app.use("/images", express.static(EXTERNAL_IMAGES_DIR));
 app.use("/images", express.static(path.join(FRONTEND_PUBLIC_DIR, "images")));
@@ -1119,3 +1146,4 @@ setupDatabase()
     await pool.end();
     process.exitCode = 1;
   });
+})
