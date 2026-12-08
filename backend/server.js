@@ -15,14 +15,37 @@ const app = express();
 const FRONTEND_ORIGIN =
   process.env.FRONTEND_URL || `http://localhost:${process.env.FRONTEND_PORT || 5173}`;
 app.use((req, res, next) => {
+ 
+const allowedOrigins = new Set([
+  "https://vmtrends-1.onrender.com",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+]);
+
+if (process.env.FRONTEND_URL) {
+  allowedOrigins.add(process.env.FRONTEND_URL.replace(/\/$/, ""));
+}
+
+app.use((req, res, next) => {
   const origin = req.get("Origin");
-  if (origin === FRONTEND_ORIGIN) {
+
+  if (origin && allowedOrigins.has(origin.replace(/\/$/, ""))) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Authorization,Content-Type");
+    res.setHeader(
+      "Access-Control-Allow-Methods",
+      "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+    );
+    res.setHeader(
+      "Access-Control-Allow-Headers",
+      "Authorization, Content-Type"
+    );
   }
-  if (req.method === "OPTIONS") return res.sendStatus(204);
+
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(204);
+  }
+
   next();
 });
 
