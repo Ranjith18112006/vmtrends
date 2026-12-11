@@ -34,7 +34,10 @@ app.use("/uploads", express.static(path.join(FRONTEND_PUBLIC_DIR, "uploads")));
 const pool = createDatabasePool(process.env.DATABASE_URL);
 const ADMIN_USER = process.env.ADMIN_USER || "admin";
 const ADMIN_PASS = process.env.ADMIN_PASS || "";
-const RESET_ADMIN_CREDENTIALS = process.env.RESET_ADMIN_CREDENTIALS === "true";
+const ADMIN_RESET_TOKEN = process.env.ADMIN_RESET_TOKEN || "";
+const ADMIN_RESET_TOKEN_HASH = ADMIN_RESET_TOKEN
+  ? crypto.createHash("sha256").update(ADMIN_RESET_TOKEN).digest("hex")
+  : "";
 
 async function hashPassword(plain) {
   return await bcrypt.hash(plain, 10);
@@ -79,6 +82,10 @@ async function setupDatabase() {
       username VARCHAR(120) NOT NULL UNIQUE,
       password VARCHAR(255) NOT NULL,
       role VARCHAR(32) NOT NULL DEFAULT 'ADMIN'
+    )`,
+    `CREATE TABLE IF NOT EXISTS admin_reset_tokens (
+      token_hash CHAR(64) NOT NULL PRIMARY KEY,
+      used_at DATETIME NULL
     )`,
     `CREATE TABLE IF NOT EXISTS makeup_services (
       id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -126,6 +133,16 @@ async function setupDatabase() {
     )`,
   ];
   for (const table of tables) await pool.query(table);
+
+  if (ADMIN_RESET_TOKEN) {
+    if (!/^[a-f0-9]{64}$/i.test(ADMIN_RESET_TOKEN)) {
+      throw new Error("ADMIN_RESET_TOKEN must be 64 hexadecimal characters");
+    }
+    await pool.query(
+      "INSERT IGNORE INTO admin_reset_tokens (token_hash, used_at) VALUES ($1, NULL)",
+      [ADMIN_RESET_TOKEN_HASH]
+    );
+  }
 
   const { rows: commentColumns } = await pool.query("SHOW COLUMNS FROM makeup_portfolio_comments");
   if (!commentColumns.some(column => column.Field === "is_public")) {
@@ -224,33 +241,8 @@ async function setupDatabase() {
     );
   }
 
-  const { rows: admins } = await pool.query(
-    "SELECT id FROM users WHERE role = 'ADMIN' ORDER BY id"
-  );
-  if (RESET_ADMIN_CREDENTIALS) {
-    const username = ADMIN_USER.trim();
-    const passwordBytes = Buffer.byteLength(ADMIN_PASS, "utf8");
-    if (!username || username.length < 3 || username.length > 120 || username.includes(":")) {
-      throw new Error("RESET_ADMIN_CREDENTIALS requires a valid ADMIN_USER");
-    }
-    if (ADMIN_PASS.length < 12 || passwordBytes > 72) {
-      throw new Error("RESET_ADMIN_CREDENTIALS requires an ADMIN_PASS of at least 12 characters and no more than 72 UTF-8 bytes");
-    }
-
-    const hashed = await hashPassword(ADMIN_PASS);
-    if (admins.length) {
-      await pool.query(
-        "UPDATE users SET username = $1, password = $2 WHERE id = $3",
-        [username, hashed, admins[0].id]
-      );
-    } else {
-      await pool.query(
-        "INSERT INTO users (username, password, role) VALUES ($1, $2, 'ADMIN')",
-        [username, hashed]
-      );
-    }
-    console.info("Admin credentials reset from environment.");
-  } else if (admins.length === 0 && ADMIN_USER && ADMIN_PASS) {
+  const { rows: adminRows } = await pool.query("SELECT COUNT(*) AS n FROM users WHERE role = 'ADMIN'");
+  if (Number(adminRows[0].n) === 0 && ADMIN_USER && ADMIN_PASS) {
     const hashed = await hashPassword(ADMIN_PASS);
     await pool.query(
       "INSERT INTO users (username, password, role) VALUES ($1, $2, 'ADMIN')",
@@ -891,6 +883,73 @@ app.delete("/api/admin/makeup/bookings/:id", needLogin, route(async (req, res) =
 app.get("/api/admin/users", needLogin, route(async (req, res) => {
   const { rows } = await pool.query("SELECT id, username, role FROM users ORDER BY id");
   res.json(rows);
+}));
+
+app.post("/api/admin/credentials/reset", route(async (req, res) => {
+  if (!ADMIN_RESET_TOKEN) {
+    return res.status(404).json({ message: "Admin recovery is not enabled" });
+  }
+
+  const token = String(req.body?.token || "");
+  const username = String(req.body?.username || "").trim();
+  const password = String(req.body?.password || "");
+  const passwordBytes = Buffer.byteLength(password, "utf8");
+  if (!/^[a-f0-9]{64}$/i.test(token) ||
+      !crypto.timingSafeEqual(Buffer.from(token), Buffer.from(ADMIN_RESET_TOKEN))) {
+    return res.status(403).json({ message: "Invalid or expired recovery token" });
+  }
+  if (!username || username.length < 3 || username.length > 120 || username.includes(":")) {
+    return res.status(400).json({ message: "Username must be 3 to 120 characters and cannot contain a colon" });
+  }
+  if (password.length < 12 || passwordBytes > 72) {
+    return res.status(400).json({ message: "Password must be at least 12 characters and no more than 72 UTF-8 bytes" });
+  }
+
+  const client = await pool.connect();
+  let transactionStarted = false;
+  try {
+    await client.query("START TRANSACTION");
+    transactionStarted = true;
+    const consumed = await client.query(
+      "UPDATE admin_reset_tokens SET used_at = CURRENT_TIMESTAMP WHERE token_hash = $1 AND used_at IS NULL",
+      [ADMIN_RESET_TOKEN_HASH]
+    );
+    if (!consumed.rowCount) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+      return res.status(409).json({ message: "Recovery token has already been used" });
+    }
+
+    const { rows: admins } = await client.query(
+      "SELECT id FROM users WHERE role = 'ADMIN' ORDER BY id"
+    );
+    const hashedPassword = await hashPassword(password);
+    if (admins.length) {
+      await client.query(
+        "UPDATE users SET username = $1, password = $2 WHERE id = $3",
+        [username, hashedPassword, admins[0].id]
+      );
+    } else {
+      await client.query(
+        "INSERT INTO users (username, password, role) VALUES ($1, $2, 'ADMIN')",
+        [username, hashedPassword]
+      );
+    }
+    await client.query("COMMIT");
+    transactionStarted = false;
+    res.json({ username });
+  } catch (err) {
+    if (transactionStarted) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackErr) {
+        console.error("Admin recovery rollback failed:", rollbackErr);
+      }
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
 }));
 
 app.put("/api/admin/me/credentials", needLogin, route(async (req, res) => {
