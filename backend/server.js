@@ -361,7 +361,10 @@ async function getAuthenticatedAdmin(req) {
 async function needLogin(req, res, next) {
   try {
     const admin = await getAuthenticatedAdmin(req);
-    if (admin) return next();
+    if (admin) {
+      req.admin = admin;
+      return next();
+    }
 
     res.set("WWW-Authenticate", 'Basic realm="VMTrends Admin"');
     res.status(401).json({ message: "Admin login required" });
@@ -862,6 +865,27 @@ app.delete("/api/admin/makeup/bookings/:id", needLogin, route(async (req, res) =
 app.get("/api/admin/users", needLogin, route(async (req, res) => {
   const { rows } = await pool.query("SELECT id, username, role FROM users ORDER BY id");
   res.json(rows);
+}));
+
+app.put("/api/admin/me/credentials", needLogin, route(async (req, res) => {
+  const username = String(req.body?.username || "").trim();
+  const password = String(req.body?.password || "");
+  const passwordBytes = Buffer.byteLength(password, "utf8");
+
+  if (!username || username.length < 3 || username.length > 120 || username.includes(":")) {
+    return res.status(400).json({ message: "Username must be 3 to 120 characters and cannot contain a colon" });
+  }
+  if (password.length < 12 || passwordBytes > 72) {
+    return res.status(400).json({ message: "Password must be at least 12 characters and no more than 72 UTF-8 bytes" });
+  }
+
+  const hashedPassword = await hashPassword(password);
+  const result = await pool.query(
+    "UPDATE users SET username = $1, password = $2 WHERE id = $3 AND role = 'ADMIN'",
+    [username, hashedPassword, req.admin.id]
+  );
+  if (!result.rowCount) return res.status(404).json({ message: "Admin account not found" });
+  res.json({ username });
 }));
 
 app.post("/api/admin/users", needLogin, route(async (req, res) => {
