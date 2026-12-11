@@ -34,6 +34,7 @@ app.use("/uploads", express.static(path.join(FRONTEND_PUBLIC_DIR, "uploads")));
 const pool = createDatabasePool(process.env.DATABASE_URL);
 const ADMIN_USER = process.env.ADMIN_USER || "admin";
 const ADMIN_PASS = process.env.ADMIN_PASS || "";
+const RESET_ADMIN_CREDENTIALS = process.env.RESET_ADMIN_CREDENTIALS === "true";
 
 async function hashPassword(plain) {
   return await bcrypt.hash(plain, 10);
@@ -223,8 +224,33 @@ async function setupDatabase() {
     );
   }
 
-  const { rows: adminRows } = await pool.query("SELECT COUNT(*) AS n FROM users WHERE role = 'ADMIN'");
-  if (Number(adminRows[0].n) === 0 && ADMIN_USER && ADMIN_PASS) {
+  const { rows: admins } = await pool.query(
+    "SELECT id FROM users WHERE role = 'ADMIN' ORDER BY id"
+  );
+  if (RESET_ADMIN_CREDENTIALS) {
+    const username = ADMIN_USER.trim();
+    const passwordBytes = Buffer.byteLength(ADMIN_PASS, "utf8");
+    if (!username || username.length < 3 || username.length > 120 || username.includes(":")) {
+      throw new Error("RESET_ADMIN_CREDENTIALS requires a valid ADMIN_USER");
+    }
+    if (ADMIN_PASS.length < 12 || passwordBytes > 72) {
+      throw new Error("RESET_ADMIN_CREDENTIALS requires an ADMIN_PASS of at least 12 characters and no more than 72 UTF-8 bytes");
+    }
+
+    const hashed = await hashPassword(ADMIN_PASS);
+    if (admins.length) {
+      await pool.query(
+        "UPDATE users SET username = $1, password = $2 WHERE id = $3",
+        [username, hashed, admins[0].id]
+      );
+    } else {
+      await pool.query(
+        "INSERT INTO users (username, password, role) VALUES ($1, $2, 'ADMIN')",
+        [username, hashed]
+      );
+    }
+    console.info("Admin credentials reset from environment.");
+  } else if (admins.length === 0 && ADMIN_USER && ADMIN_PASS) {
     const hashed = await hashPassword(ADMIN_PASS);
     await pool.query(
       "INSERT INTO users (username, password, role) VALUES ($1, $2, 'ADMIN')",
