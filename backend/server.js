@@ -15,64 +15,14 @@ const app = express();
 const FRONTEND_ORIGIN =
   process.env.FRONTEND_URL || `http://localhost:${process.env.FRONTEND_PORT || 5173}`;
 app.use((req, res, next) => {
- 
-const allowedOrigins = new Set([
-  "https://vmtrends-1.onrender.com",
-  "http://localhost:5173",
-  "http://127.0.0.1:5173",
-]);
-
-if (process.env.FRONTEND_URL) {
-  allowedOrigins.add(process.env.FRONTEND_URL.replace(/\/$/, ""));
-}
-
-app.use((req, res, next) => {
   const origin = req.get("Origin");
-
-  if (origin && allowedOrigins.has(origin.replace(/\/$/, ""))) {
+  if (origin === FRONTEND_ORIGIN) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
-    res.setHeader(
-      "Access-Control-Allow-Methods",
-      "GET, POST, PUT, PATCH, DELETE, OPTIONS"
-    );
-    res.setHeader(
-      "Access-Control-Allow-Headers",
-      "Authorization, Content-Type"
-    );
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization,Content-Type");
   }
-
-  if (req.method === "OPTIONS") {
-    return res.sendStatus(204);
-  }
-
-  next();
-});
-
-if (process.env.FRONTEND_URL) {
-  allowedOrigins.add(process.env.FRONTEND_URL.replace(/\/$/, ""));
-}
-
-app.use((req, res, next) => {
-  const origin = req.get("Origin");
-
-  if (origin && allowedOrigins.has(origin.replace(/\/$/, ""))) {
-    res.setHeader("Access-Control-Allow-Origin", origin);
-    res.setHeader("Vary", "Origin");
-    res.setHeader(
-      "Access-Control-Allow-Methods",
-      "GET, POST, PUT, PATCH, DELETE, OPTIONS"
-    );
-    res.setHeader(
-      "Access-Control-Allow-Headers",
-      "Authorization, Content-Type"
-    );
-  }
-
-  if (req.method === "OPTIONS") {
-    return res.sendStatus(204);
-  }
-
+  if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
 });
 
@@ -107,39 +57,38 @@ async function verifyAndMaybeUpgrade(plainPassword, userRow) {
 async function setupDatabase() {
   const tables = [
     `CREATE TABLE IF NOT EXISTS categories (
-      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      id SERIAL PRIMARY KEY,
       name VARCHAR(120) NOT NULL UNIQUE
     )`,
     `CREATE TABLE IF NOT EXISTS products (
-      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      id SERIAL PRIMARY KEY,
       name VARCHAR(255) NOT NULL,
       description TEXT,
-      price INT NULL,
-      old_price INT NULL,
+      price INT,
+      old_price INT,
       image_url VARCHAR(2048),
       tag VARCHAR(120),
-      category_id INT,
-      size_stock JSON NOT NULL,
-      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      CONSTRAINT products_category_fk FOREIGN KEY (category_id) REFERENCES categories(id)
+      category_id INT REFERENCES categories(id),
+      size_stock JSONB NOT NULL DEFAULT '{}'::jsonb,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`,
     `CREATE TABLE IF NOT EXISTS users (
-      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      id SERIAL PRIMARY KEY,
       username VARCHAR(120) NOT NULL UNIQUE,
       password VARCHAR(255) NOT NULL,
       role VARCHAR(32) NOT NULL DEFAULT 'ADMIN'
     )`,
     `CREATE TABLE IF NOT EXISTS makeup_services (
-      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      id SERIAL PRIMARY KEY,
       name VARCHAR(120) NOT NULL UNIQUE,
-      description TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
       image_url VARCHAR(2048),
-      active TINYINT(1) NOT NULL DEFAULT 1,
-      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      active BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`,
     `CREATE TABLE IF NOT EXISTS makeup_bookings (
-      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-      service_id INT NULL,
+      id SERIAL PRIMARY KEY,
+      service_id INT REFERENCES makeup_services(id) ON DELETE SET NULL,
       service_name VARCHAR(120) NOT NULL,
       customer_name VARCHAR(120) NOT NULL,
       phone VARCHAR(40) NOT NULL,
@@ -147,68 +96,75 @@ async function setupDatabase() {
       event_date DATE NOT NULL,
       event_time VARCHAR(10) NOT NULL,
       venue VARCHAR(500) NOT NULL,
-      notes TEXT NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
       status VARCHAR(32) NOT NULL DEFAULT 'Pending',
-      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      CONSTRAINT makeup_bookings_service_fk FOREIGN KEY (service_id) REFERENCES makeup_services(id) ON DELETE SET NULL
+      created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`,
     `CREATE TABLE IF NOT EXISTS makeup_portfolio (
-      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      id SERIAL PRIMARY KEY,
       title VARCHAR(160) NOT NULL,
       function_type VARCHAR(120) NOT NULL,
-      event_date DATE NULL,
-      details TEXT NOT NULL,
+      event_date DATE,
+      details TEXT NOT NULL DEFAULT '',
       media_url VARCHAR(2048) NOT NULL,
       media_type VARCHAR(16) NOT NULL,
-      media_items JSON NOT NULL,
-      active TINYINT(1) NOT NULL DEFAULT 1,
-      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      media_items JSONB NOT NULL DEFAULT '[]'::jsonb,
+      active BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`,
     `CREATE TABLE IF NOT EXISTS makeup_portfolio_comments (
-      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-      portfolio_id INT NOT NULL,
+      id SERIAL PRIMARY KEY,
+      portfolio_id INT NOT NULL REFERENCES makeup_portfolio(id) ON DELETE CASCADE,
       customer_name VARCHAR(80) NOT NULL,
       comment TEXT NOT NULL,
-      is_public TINYINT(1) NOT NULL DEFAULT 1,
-      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      CONSTRAINT makeup_portfolio_comments_fk FOREIGN KEY (portfolio_id) REFERENCES makeup_portfolio(id) ON DELETE CASCADE
+      is_public BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`,
   ];
   for (const table of tables) await pool.query(table);
 
-  const { rows: commentColumns } = await pool.query("SHOW COLUMNS FROM makeup_portfolio_comments");
-  if (!commentColumns.some(column => column.Field === "is_public")) {
-    await pool.query("ALTER TABLE makeup_portfolio_comments ADD COLUMN is_public TINYINT(1) NOT NULL DEFAULT 1");
-  }
+  await pool.query("ALTER TABLE products ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP");
+  await pool.query("ALTER TABLE products ALTER COLUMN price DROP NOT NULL");
+  await pool.query("ALTER TABLE makeup_portfolio ADD COLUMN IF NOT EXISTS media_items JSONB NOT NULL DEFAULT '[]'::jsonb");
+  await pool.query(`
+    UPDATE makeup_portfolio
+    SET media_items = jsonb_build_array(jsonb_build_object('url', media_url, 'type', media_type))
+    WHERE media_items = '[]'::jsonb
+  `);
+  await pool.query("ALTER TABLE makeup_portfolio_comments ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT TRUE");
 
-  const { rows: serviceColumns } = await pool.query("SHOW COLUMNS FROM makeup_services");
-  const serviceColumnNames = new Set(serviceColumns.map(column => column.Field));
+  const { rows: serviceColumns } = await pool.query(`
+    SELECT column_name FROM information_schema.columns
+    WHERE table_schema = current_schema() AND table_name = 'makeup_services'
+  `);
+  const serviceColumnNames = new Set(serviceColumns.map(column => column.column_name));
   if (!serviceColumnNames.has("name")) {
     if (!serviceColumnNames.has("service_name")) {
       throw new Error("Existing makeup_services table has no name or service_name column");
     }
-    await pool.query("ALTER TABLE makeup_services ADD COLUMN name VARCHAR(120) NULL");
+    await pool.query("ALTER TABLE makeup_services ADD COLUMN name VARCHAR(120)");
     await pool.query("UPDATE makeup_services SET name = service_name WHERE name IS NULL");
   }
   if (!serviceColumnNames.has("image_url")) {
-    await pool.query("ALTER TABLE makeup_services ADD COLUMN image_url VARCHAR(2048) NULL");
+    await pool.query("ALTER TABLE makeup_services ADD COLUMN image_url VARCHAR(2048)");
     if (serviceColumnNames.has("image")) {
       await pool.query("UPDATE makeup_services SET image_url = image WHERE image_url IS NULL");
     }
   }
   if (!serviceColumnNames.has("active")) {
-    await pool.query("ALTER TABLE makeup_services ADD COLUMN active TINYINT(1) NOT NULL DEFAULT 1");
+    await pool.query("ALTER TABLE makeup_services ADD COLUMN active BOOLEAN NOT NULL DEFAULT TRUE");
     if (serviceColumnNames.has("status")) {
       await pool.query(
-        "UPDATE makeup_services SET active = LOWER(status) IN ('active', 'true', '1')"
+        "UPDATE makeup_services SET active = LOWER(status::text) IN ('active', 'true', '1')"
       );
     }
   }
   if (!serviceColumnNames.has("created_at")) {
     await pool.query(
-      "ALTER TABLE makeup_services ADD COLUMN created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP"
+      "ALTER TABLE makeup_services ADD COLUMN created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP"
     );
   }
+  await pool.query("ALTER TABLE makeup_services ALTER COLUMN name SET NOT NULL");
 
   const { rows: duplicateServices } = await pool.query(`
     SELECT name FROM makeup_services
@@ -217,27 +173,21 @@ async function setupDatabase() {
   if (duplicateServices.length) {
     throw new Error(`Duplicate makeup service name prevents migration: ${duplicateServices[0].name}`);
   }
-  const { rows: serviceIndexes } = await pool.query("SHOW INDEX FROM makeup_services");
-  const nameHasUniqueIndex = serviceIndexes.some(index =>
-    index.Column_name === "name" && Number(index.Non_unique) === 0
-  );
-  if (!nameHasUniqueIndex) {
-    await pool.query("ALTER TABLE makeup_services MODIFY name VARCHAR(120) NOT NULL");
-    await pool.query("ALTER TABLE makeup_services ADD UNIQUE INDEX makeup_services_name_unique (name)");
-  }
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS makeup_services_name_unique ON makeup_services (name)");
 
   await pool.query(`
-    INSERT IGNORE INTO makeup_services (name, description) VALUES
+    INSERT INTO makeup_services (name, description) VALUES
       ('Bridal Makeup', 'Wedding-day makeup and bridal styling, tailored to your look.'),
       ('Hairstyle', 'Event hairstyles for brides, family, and guests.'),
       ('Saree Draping', 'Professional saree draping for weddings and special occasions.'),
       ('Flower Making', 'Traditional floral hair adornments and flower styling.')
+    ON CONFLICT (name) DO NOTHING
   `);
 
-  const { rows: categoryRows } = await pool.query("SELECT COUNT(*) AS n FROM categories");
+  const { rows: categoryRows } = await pool.query("SELECT COUNT(*)::int AS n FROM categories");
   if (Number(categoryRows[0].n) === 0) {
     for (const name of ["Sarees", "Kurtis", "Western", "Kids"]) {
-      await pool.query("INSERT IGNORE INTO categories (name) VALUES ($1)", [name]);
+      await pool.query("INSERT INTO categories (name) VALUES ($1) ON CONFLICT (name) DO NOTHING", [name]);
     }
 
     const { rows: categories } = await pool.query("SELECT id, name FROM categories");
@@ -258,7 +208,7 @@ async function setupDatabase() {
       );
     }
   }
-  await pool.query("INSERT IGNORE INTO categories (name) VALUES ('New Arrivals')");
+  await pool.query("INSERT INTO categories (name) VALUES ('New Arrivals') ON CONFLICT (name) DO NOTHING");
 
   const imageUpdates = [
     ["%anarkali%", "/images/WhatsApp Image 2026-11-08 at 19.59.04.jpeg"],
@@ -273,7 +223,7 @@ async function setupDatabase() {
     );
   }
 
-  const { rows: adminRows } = await pool.query("SELECT COUNT(*) AS n FROM users WHERE role = 'ADMIN'");
+  const { rows: adminRows } = await pool.query("SELECT COUNT(*)::int AS n FROM users WHERE role = 'ADMIN'");
   if (Number(adminRows[0].n) === 0 && ADMIN_USER && ADMIN_PASS) {
     const hashed = await hashPassword(ADMIN_PASS);
     await pool.query(
@@ -376,8 +326,8 @@ const route = (fn) => async (req, res) => {
   try {
     await fn(req, res);
   } catch (err) {
-    if (err.code === "ER_DUP_ENTRY") return res.status(409).json({ message: "This already exists" });
-    if (err.code === "ER_NO_REFERENCED_ROW_2" || err.code === "ER_ROW_IS_REFERENCED_2") {
+    if (err.code === "23505") return res.status(409).json({ message: "This already exists" });
+    if (err.code === "23503") {
       return res.status(409).json({ message: "Remove the dresses in this category first" });
     }
     console.error(err);
@@ -423,14 +373,14 @@ async function needLogin(req, res, next) {
 
 app.get("/api/makeup/services", route(async (req, res) => {
   const { rows } = await pool.query(
-    "SELECT id, name, description, image_url AS imageUrl FROM makeup_services WHERE active = TRUE ORDER BY id"
+    'SELECT id, name, description, image_url AS "imageUrl" FROM makeup_services WHERE active = TRUE ORDER BY id'
   );
   res.json(rows);
 }));
 
 app.get("/api/admin/makeup/services", needLogin, route(async (req, res) => {
   const { rows } = await pool.query(
-    "SELECT id, name, description, image_url AS imageUrl, active FROM makeup_services ORDER BY id"
+    'SELECT id, name, description, image_url AS "imageUrl", active FROM makeup_services ORDER BY id'
   );
   res.json(rows);
 }));
@@ -468,9 +418,9 @@ function matchesMediaSignature(mediaType, bytes) {
 
 app.get("/api/makeup/portfolio", route(async (req, res) => {
   const { rows } = await pool.query(`
-    SELECT p.id, p.title, p.function_type AS functionType, p.event_date AS eventDate,
-      p.details, p.media_url AS mediaUrl, p.media_type AS mediaType,
-      p.media_items AS mediaItems
+    SELECT p.id, p.title, p.function_type AS "functionType", p.event_date AS "eventDate",
+      p.details, p.media_url AS "mediaUrl", p.media_type AS "mediaType",
+      p.media_items AS "mediaItems"
     FROM makeup_portfolio p
     WHERE p.active = TRUE
     ORDER BY p.event_date IS NULL, p.event_date DESC, p.id DESC
@@ -479,7 +429,7 @@ app.get("/api/makeup/portfolio", route(async (req, res) => {
     const portfolioIds = rows.map(row => row.id);
     const placeholders = portfolioIds.map((_id, index) => `$${index + 1}`).join(", ");
     const { rows: comments } = await pool.query(`
-      SELECT portfolio_id AS portfolioId, customer_name AS name, comment AS \`text\`, created_at AS createdAt
+      SELECT portfolio_id AS "portfolioId", customer_name AS name, comment AS "text", created_at AS "createdAt"
       FROM makeup_portfolio_comments
       WHERE portfolio_id IN (${placeholders}) AND is_public = TRUE
       ORDER BY created_at DESC
@@ -515,20 +465,21 @@ app.post("/api/makeup/portfolio/:id/comments", route(async (req, res) => {
     SELECT id, $2, $3
     FROM makeup_portfolio
     WHERE id = $1 AND active = TRUE
+    RETURNING id
   `, [portfolioId, name, comment]);
   if (!result.rowCount) return res.status(404).json({ message: "Previous-work entry not found" });
   const { rows } = await pool.query(
-    "SELECT customer_name AS name, comment AS text, created_at AS createdAt FROM makeup_portfolio_comments WHERE id = $1",
-    [result.insertId]
+    'SELECT customer_name AS name, comment AS "text", created_at AS "createdAt" FROM makeup_portfolio_comments WHERE id = $1',
+    [result.rows[0].id]
   );
   res.status(201).json(rows[0]);
 }));
 
 app.get("/api/admin/makeup/portfolio", needLogin, route(async (req, res) => {
   const { rows } = await pool.query(`
-    SELECT id, title, function_type AS functionType, event_date AS eventDate,
-      details, media_url AS mediaUrl, media_type AS mediaType,
-      media_items AS mediaItems, active
+    SELECT id, title, function_type AS "functionType", event_date AS "eventDate",
+      details, media_url AS "mediaUrl", media_type AS "mediaType",
+      media_items AS "mediaItems", active
     FROM makeup_portfolio
     ORDER BY created_at DESC, id DESC
   `);
@@ -537,9 +488,9 @@ app.get("/api/admin/makeup/portfolio", needLogin, route(async (req, res) => {
 
 app.get("/api/admin/makeup/comments", needLogin, route(async (req, res) => {
   const { rows } = await pool.query(`
-    SELECT c.id, c.portfolio_id AS portfolioId, p.title AS portfolioTitle,
-      c.customer_name AS name, c.comment AS \`text\`, c.is_public AS isPublic,
-      c.created_at AS createdAt
+    SELECT c.id, c.portfolio_id AS "portfolioId", p.title AS "portfolioTitle",
+      c.customer_name AS name, c.comment AS "text", c.is_public AS "isPublic",
+      c.created_at AS "createdAt"
     FROM makeup_portfolio_comments c
     JOIN makeup_portfolio p ON p.id = c.portfolio_id
     ORDER BY c.created_at DESC, c.id DESC
@@ -678,12 +629,13 @@ app.post("/api/admin/makeup/portfolio", needLogin, route(async (req, res) => {
   const result = await pool.query(`
     INSERT INTO makeup_portfolio (title, function_type, event_date, details, media_url, media_type, media_items, active)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    RETURNING id
   `, item.value);
   const { rows } = await pool.query(`
-    SELECT id, title, function_type AS functionType, event_date AS eventDate,
-      details, media_url AS mediaUrl, media_type AS mediaType, media_items AS mediaItems, active
+    SELECT id, title, function_type AS "functionType", event_date AS "eventDate",
+      details, media_url AS "mediaUrl", media_type AS "mediaType", media_items AS "mediaItems", active
     FROM makeup_portfolio WHERE id = $1
-  `, [result.insertId]);
+  `, [result.rows[0].id]);
   res.status(201).json(rows[0]);
 }));
 
@@ -691,7 +643,7 @@ app.put("/api/admin/makeup/portfolio/:id", needLogin, route(async (req, res) => 
   const item = readPortfolioItem(req.body || {});
   if (item.error) return res.status(400).json({ message: item.error });
   const { rows: previousRows } = await pool.query(
-    "SELECT media_items AS mediaItems FROM makeup_portfolio WHERE id = $1",
+    'SELECT media_items AS "mediaItems" FROM makeup_portfolio WHERE id = $1',
     [req.params.id]
   );
   if (!previousRows.length) return res.status(404).json({ message: "Previous work entry not found" });
@@ -702,8 +654,8 @@ app.put("/api/admin/makeup/portfolio/:id", needLogin, route(async (req, res) => 
     WHERE id=$9
   `, [...item.value, req.params.id]);
   const { rows } = await pool.query(`
-    SELECT id, title, function_type AS functionType, event_date AS eventDate,
-      details, media_url AS mediaUrl, media_type AS mediaType, media_items AS mediaItems, active
+    SELECT id, title, function_type AS "functionType", event_date AS "eventDate",
+      details, media_url AS "mediaUrl", media_type AS "mediaType", media_items AS "mediaItems", active
     FROM makeup_portfolio WHERE id = $1
   `, [req.params.id]);
   if (!rows.length) return res.status(404).json({ message: "Previous work entry not found" });
@@ -715,7 +667,7 @@ app.put("/api/admin/makeup/portfolio/:id", needLogin, route(async (req, res) => 
 
 app.delete("/api/admin/makeup/portfolio/:id", needLogin, route(async (req, res) => {
   const { rows } = await pool.query(
-    "SELECT media_items AS mediaItems FROM makeup_portfolio WHERE id = $1",
+    'SELECT media_items AS "mediaItems" FROM makeup_portfolio WHERE id = $1',
     [req.params.id]
   );
   if (!rows.length) return res.status(404).json({ message: "Previous work entry not found" });
@@ -741,12 +693,12 @@ app.post("/api/admin/makeup/services", needLogin, route(async (req, res) => {
   const result = await pool.query(
     `INSERT INTO makeup_services (name, description, image_url, active)
      VALUES ($1, $2, $3, $4)
-     `,
+     RETURNING id`,
     service.value
   );
   const { rows: serviceRows } = await pool.query(
-    "SELECT id, name, description, image_url AS imageUrl, active FROM makeup_services WHERE id = $1",
-    [result.insertId]
+    'SELECT id, name, description, image_url AS "imageUrl", active FROM makeup_services WHERE id = $1',
+    [result.rows[0].id]
   );
   res.status(201).json(serviceRows[0]);
 }));
@@ -761,7 +713,7 @@ app.put("/api/admin/makeup/services/:id", needLogin, route(async (req, res) => {
     [...service.value, req.params.id]
   );
   const { rows: serviceRows } = await pool.query(
-    "SELECT id, name, description, image_url AS imageUrl, active FROM makeup_services WHERE id = $1",
+    'SELECT id, name, description, image_url AS "imageUrl", active FROM makeup_services WHERE id = $1',
     [req.params.id]
   );
   if (!serviceRows.length) return res.status(404).json({ message: "Service not found" });
@@ -828,24 +780,24 @@ app.post("/api/makeup/bookings", route(async (req, res) => {
     `INSERT INTO makeup_bookings
      (service_id, service_name, customer_name, phone, event_type, event_date, event_time, venue, notes)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-     `,
+     RETURNING id`,
     [value.serviceId, services[0].name, value.customerName, value.phone, value.eventType,
       value.eventDate, value.eventTime, value.venue, value.notes]
   );
   const { rows } = await pool.query(`
-    SELECT id, service_id AS serviceId, service_name AS serviceName, customer_name AS customerName,
-      phone, event_type AS eventType, event_date AS eventDate, event_time AS eventTime,
-      venue, notes, status, created_at AS createdAt
+    SELECT id, service_id AS "serviceId", service_name AS "serviceName", customer_name AS "customerName",
+      phone, event_type AS "eventType", event_date AS "eventDate", event_time AS "eventTime",
+      venue, notes, status, created_at AS "createdAt"
     FROM makeup_bookings WHERE id = $1
-  `, [result.insertId]);
+  `, [result.rows[0].id]);
   res.status(201).json({ booking: rows[0], message: "Booking request received" });
 }));
 
 app.get("/api/admin/makeup/bookings", needLogin, route(async (req, res) => {
   const { rows } = await pool.query(`
-    SELECT id, service_id AS serviceId, service_name AS serviceName, customer_name AS customerName,
-      phone, event_type AS eventType, event_date AS eventDate, event_time AS eventTime,
-      venue, notes, status, created_at AS createdAt
+    SELECT id, service_id AS "serviceId", service_name AS "serviceName", customer_name AS "customerName",
+      phone, event_type AS "eventType", event_date AS "eventDate", event_time AS "eventTime",
+      venue, notes, status, created_at AS "createdAt"
     FROM makeup_bookings
     ORDER BY event_date, event_time, id
   `);
@@ -891,9 +843,9 @@ app.put("/api/admin/makeup/bookings/:id", needLogin, route(async (req, res) => {
       value.eventTime, value.venue, value.notes, status, req.params.id]
   );
   const { rows } = await pool.query(`
-    SELECT id, service_id AS serviceId, service_name AS serviceName, customer_name AS customerName,
-      phone, event_type AS eventType, event_date AS eventDate, event_time AS eventTime,
-      venue, notes, status, created_at AS createdAt
+    SELECT id, service_id AS "serviceId", service_name AS "serviceName", customer_name AS "customerName",
+      phone, event_type AS "eventType", event_date AS "eventDate", event_time AS "eventTime",
+      venue, notes, status, created_at AS "createdAt"
     FROM makeup_bookings WHERE id = $1
   `, [req.params.id]);
   if (!rows.length) return res.status(404).json({ message: "Booking not found" });
@@ -924,12 +876,12 @@ app.post("/api/admin/users", needLogin, route(async (req, res) => {
 
   const hashedPassword = await hashPassword(password);
   const result = await pool.query(
-    "INSERT INTO users (username, password, role) VALUES ($1, $2, 'ADMIN')",
+    "INSERT INTO users (username, password, role) VALUES ($1, $2, 'ADMIN') RETURNING id",
     [username, hashedPassword]
   );
   const { rows } = await pool.query(
     "SELECT id, username, role FROM users WHERE id = $1",
-    [result.insertId]
+    [result.rows[0].id]
   );
   res.status(201).json(rows[0]);
 }));
@@ -954,7 +906,7 @@ app.get("/api/admin/summary", needLogin, route(async (req, res) => {
   const [products, categories, inventory] = await Promise.all([
     pool.query("SELECT COUNT(*) AS n FROM products"),
     pool.query("SELECT COUNT(*) AS n FROM categories"),
-    pool.query("SELECT size_stock AS sizeStock FROM products"),
+    pool.query('SELECT size_stock AS "sizeStock" FROM products'),
   ]);
   const stockTotals = inventory.rows.map(row => getStockTotal(row.sizeStock));
 
@@ -970,7 +922,7 @@ app.get("/api/admin/summary", needLogin, route(async (req, res) => {
 
 app.get("/api/admin/low-stock", needLogin, route(async (req, res) => {
   const { rows } = await pool.query(`
-    SELECT p.id, p.name, c.name AS category, p.size_stock AS sizeStock
+    SELECT p.id, p.name, c.name AS category, p.size_stock AS "sizeStock"
     FROM products p
     LEFT JOIN categories c ON c.id = p.category_id
     ORDER BY p.id
@@ -1032,7 +984,7 @@ app.post("/api/admin/import-local-images", needLogin, route(async (req, res) => 
   try {
     await client.query("BEGIN");
     await client.query(
-      "INSERT IGNORE INTO categories (name) VALUES ('New Arrivals')"
+      "INSERT INTO categories (name) VALUES ('New Arrivals') ON CONFLICT (name) DO NOTHING"
     );
     const { rows: categoryRows } = await client.query(
       "SELECT id FROM categories WHERE name = 'New Arrivals'"
@@ -1076,10 +1028,10 @@ app.post("/api/categories", needLogin, route(async (req, res) => {
   if (!name) return res.status(400).json({ message: "Category name is required" });
 
   const result = await pool.query(
-    "INSERT INTO categories (name) VALUES ($1)",
+    "INSERT INTO categories (name) VALUES ($1) RETURNING id",
     [name]
   );
-  const { rows } = await pool.query("SELECT id, name FROM categories WHERE id = $1", [result.insertId]);
+  const { rows } = await pool.query("SELECT id, name FROM categories WHERE id = $1", [result.rows[0].id]);
   res.status(201).json(rows[0]);
 }));
 
@@ -1105,11 +1057,12 @@ app.post("/api/products", needLogin, route(async (req, res) => {
 
   const insert = await pool.query(
     `INSERT INTO products (name, description, price, old_price, image_url, tag, category_id, size_stock)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     RETURNING id`,
     data.value
   );
 
-  const { rows } = await pool.query(SELECT_PRODUCTS + " WHERE p.id = $1", [insert.insertId]);
+  const { rows } = await pool.query(SELECT_PRODUCTS + " WHERE p.id = $1", [insert.rows[0].id]);
   res.status(201).json(toProduct(rows[0], true));
 }));
 
@@ -1141,9 +1094,8 @@ setupDatabase()
     });
   })
   .catch(async (err) => {
-    console.error("Could not connect to TiDB. Check DATABASE_URL in .env");
+    console.error("Could not connect to PostgreSQL. Check DATABASE_URL in the deployment environment.");
     console.error(err.message);
     await pool.end();
     process.exitCode = 1;
   });
-})
