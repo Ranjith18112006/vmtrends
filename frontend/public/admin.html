@@ -275,6 +275,14 @@
     }
     .list-item:hover { border-color: var(--brand-light); }
     .list-item-main { display: flex; align-items: center; gap: 14px; }
+    .size-stock-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: end;
+      margin-bottom: 10px;
+    }
+    .size-stock-row label { margin-top: 0; }
     .thumb {
       width: 50px;
       height: 64px;
@@ -469,6 +477,8 @@
       #categoryForm input, #categoryForm button { flex: 1 1 100%; }
       #productForm > div[style*="display: flex"] { flex-wrap: wrap; }
       #productForm > div[style*="display: flex"] button { flex: 1 1 100%; }
+      .size-stock-row { grid-template-columns: 1fr 1fr; }
+      .size-stock-row button { grid-column: 1 / -1; }
       #portfolioForm .img-preview-container { flex-wrap: wrap; }
       #portfolioForm .img-preview-container > * { max-width: 100%; }
       .toast { left: 14px; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: auto; text-align: center; }
@@ -607,10 +617,10 @@
             <textarea id="productDescription" placeholder="Fabric material, wash care, drape details..."></textarea>
           </label>
 
-          <label>Size &amp; Stock Mapping (JSON)
-            <textarea id="productSizeStock" placeholder='{"Free size": 5}' style="font-family:monospace;font-size:13px"></textarea>
-            <small style="color:var(--muted)">Examples: <code>{"Free size": 8}</code> or <code>{"S": 4, "M": 6, "L": 5}</code>. Leave empty if sizes and stock are not known yet.</small>
-          </label>
+          <label>Sizes &amp; Stock</label>
+          <div id="productSizeStockRows"></div>
+          <button type="button" class="btn-secondary btn-sm" id="addSizeStockRow">+ Add size</button>
+          <small style="display:block;color:var(--muted);margin-top:8px">Enter a size and its available quantity. Example: S — 4, M — 6. Use “Free size” for one-size products. Leave the rows empty if stock is not tracked.</small>
 
           <div style="display: flex; gap: 12px; margin-top: 20px;">
             <button type="submit" class="btn-brand" id="saveProductBtn">Save Product</button>
@@ -824,6 +834,7 @@
     const adminView = document.getElementById('adminView');
     const loginMsg = document.getElementById('loginMsg');
     const productForm = document.getElementById('productForm');
+    const productSizeStockRows = document.getElementById('productSizeStockRows');
     const categoryForm = document.getElementById('categoryForm');
     const adminUserForm = document.getElementById('adminUserForm');
     const adminCredentialsForm = document.getElementById('adminCredentialsForm');
@@ -865,6 +876,84 @@
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[char]));
     }
+
+    function addSizeStockRow(size = '', quantity = '') {
+      const row = document.createElement('div');
+      row.className = 'size-stock-row';
+
+      const sizeLabel = document.createElement('label');
+      sizeLabel.textContent = 'Size';
+      const sizeInput = document.createElement('input');
+      sizeInput.className = 'size-stock-size';
+      sizeInput.maxLength = 40;
+      sizeInput.placeholder = 'e.g. S, M, Free size';
+      sizeInput.value = size;
+      sizeLabel.append(sizeInput);
+
+      const quantityLabel = document.createElement('label');
+      quantityLabel.textContent = 'Available quantity';
+      const quantityInput = document.createElement('input');
+      quantityInput.className = 'size-stock-quantity';
+      quantityInput.type = 'number';
+      quantityInput.min = '0';
+      quantityInput.step = '1';
+      quantityInput.placeholder = 'e.g. 4';
+      quantityInput.value = quantity;
+      quantityLabel.append(quantityInput);
+
+      const removeButton = document.createElement('button');
+      removeButton.type = 'button';
+      removeButton.className = 'btn-danger btn-sm';
+      removeButton.dataset.removeSizeStock = '';
+      removeButton.textContent = 'Remove';
+
+      row.append(sizeLabel, quantityLabel, removeButton);
+      productSizeStockRows.append(row);
+    }
+
+    function setSizeStockRows(sizeStock) {
+      productSizeStockRows.innerHTML = '';
+      const entries = Object.entries(sizeStock || {});
+      if (entries.length) {
+        entries.forEach(([size, quantity]) => addSizeStockRow(size, quantity));
+      } else {
+        addSizeStockRow();
+      }
+    }
+
+    function getSizeStockFromForm() {
+      const sizeStock = {};
+      const seenSizes = new Set();
+      const rows = productSizeStockRows.querySelectorAll('.size-stock-row');
+      for (const row of rows) {
+        const size = row.querySelector('.size-stock-size').value.trim();
+        const quantityText = row.querySelector('.size-stock-quantity').value.trim();
+        if (!size && !quantityText) continue;
+        if (!size || !quantityText) {
+          throw new Error('Enter both a size and its stock quantity, or leave both fields empty.');
+        }
+
+        const quantity = Number(quantityText);
+        if (!Number.isSafeInteger(quantity) || quantity < 0) {
+          throw new Error('Stock quantity must be a whole number zero or above.');
+        }
+
+        const normalizedSize = size.toLowerCase();
+        if (seenSizes.has(normalizedSize)) {
+          throw new Error(`Size "${size}" is entered more than once.`);
+        }
+        seenSizes.add(normalizedSize);
+        sizeStock[size] = quantity;
+      }
+      return sizeStock;
+    }
+
+    document.getElementById('addSizeStockRow').addEventListener('click', () => addSizeStockRow());
+    productSizeStockRows.addEventListener('click', event => {
+      const removeButton = event.target.closest('[data-remove-size-stock]');
+      if (removeButton) removeButton.closest('.size-stock-row').remove();
+    });
+    setSizeStockRows({});
 
     function showToast(msg) {
       toast.textContent = msg;
@@ -1122,6 +1211,9 @@
       productList.innerHTML = filtered.map(product => {
         const stock = product.sizeStock || {};
         const hasStockInfo = Object.keys(stock).length > 0;
+        const sizeSummary = Object.entries(stock)
+          .map(([size, quantity]) => `${escapeHtml(size)}: ${Number(quantity)}`)
+          .join(' • ');
         const totalStock = Object.values(stock).reduce((s, v) => s + Number(v || 0), 0);
         const badgeClass = !hasStockInfo ? 'low' : (totalStock === 0 ? 'out' : (totalStock <= 5 ? 'low' : 'ok'));
         const badgeText = !hasStockInfo ? 'Availability not set' : (totalStock === 0 ? 'Out of Stock' : (totalStock <= 5 ? `${totalStock} Left (Low)` : `${totalStock} In Stock`));
@@ -1141,7 +1233,7 @@
                 </div>
                 <div style="margin-top:4px">
                   <span class="stock-badge ${badgeClass}">${badgeText}</span>
-                  <span class="meta" style="margin-left:8px">${JSON.stringify(product.sizeStock || {})}</span>
+                  <span class="meta" style="margin-left:8px">${hasStockInfo ? `Sizes: ${sizeSummary}` : 'Sizes not set'}</span>
                 </div>
               </div>
             </div>
@@ -1736,7 +1828,7 @@
         document.getElementById('productOldPrice').value = product.oldPrice || '';
         document.getElementById('productTag').value = product.tag || '';
         document.getElementById('productCategory').value = String(product.category?.id || '');
-        document.getElementById('productSizeStock').value = JSON.stringify(product.sizeStock || {}, null, 2);
+        setSizeStockRows(product.sizeStock || {});
         productImageUrl.dispatchEvent(new Event('input'));
         window.scrollTo({ top: productForm.offsetTop - 40, behavior: 'smooth' });
       }
@@ -1822,15 +1914,12 @@
     productForm.addEventListener('submit', async (event) => {
       event.preventDefault();
       const id = document.getElementById('productId').value;
-      let sizeStock = {};
-      const rawStock = document.getElementById('productSizeStock').value.trim();
-      if (rawStock) {
-        try {
-          sizeStock = JSON.parse(rawStock);
-        } catch {
-          showToast('Size stock must be valid JSON format (e.g. {"M": 5})');
-          return;
-        }
+      let sizeStock;
+      try {
+        sizeStock = getSizeStockFromForm();
+      } catch (err) {
+        showToast(err.message);
+        return;
       }
 
       const payload = {
@@ -1872,6 +1961,7 @@
       document.getElementById('productId').value = '';
       document.getElementById('formTitle').textContent = 'Add New Product';
       document.getElementById('saveProductBtn').textContent = 'Save Product';
+      setSizeStockRows({});
       localImageSelect.value = '';
       imgPreview.innerHTML = '<span>No Image</span>';
     }
