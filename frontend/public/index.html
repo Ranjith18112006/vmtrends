@@ -628,9 +628,10 @@ body.product-dialog-open #fabWa{display:none}
     max-height:calc(100dvh - 16px);
     border-radius:24px 24px 0 0;
   }
-  .dlg-grid{grid-template-columns:1fr}
-  .dlg-pic{min-height:0;max-height:60dvh;aspect-ratio:4/5}
-  .dlg-pic img{object-fit:contain}
+  #dlg .dlg-grid{grid-template-columns:minmax(0,1fr)}
+  #dlg .dlg-pic{width:100%;min-width:0;min-height:0;max-height:72dvh;aspect-ratio:2/3}
+  #dlg .dlg-pic img{width:100%;height:100%;object-fit:contain;object-position:center}
+  #dlg .dlg-content{width:100%;min-width:0}
   .dlg-content{padding:24px}
   nav a.l{display:none}
 }
