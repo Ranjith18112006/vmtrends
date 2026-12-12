@@ -11,6 +11,7 @@ const fs = require("fs");
 const FRONTEND_PUBLIC_DIR = path.resolve(__dirname, "..", "frontend", "public");
 const EXTERNAL_IMAGES_DIR = path.resolve(__dirname, "..", "..", "images");
 const app = express();
+app.set("trust proxy", 1);
 
 const FRONTEND_ORIGIN =
   process.env.FRONTEND_URL || `http://localhost:${process.env.FRONTEND_PORT || 5173}`;
@@ -86,6 +87,15 @@ async function setupDatabase() {
     `CREATE TABLE IF NOT EXISTS admin_reset_tokens (
       token_hash CHAR(64) NOT NULL PRIMARY KEY,
       used_at DATETIME NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS feedback_reports (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      category VARCHAR(40) NOT NULL,
+      description TEXT NOT NULL,
+      email VARCHAR(254),
+      page_url VARCHAR(2048),
+      status VARCHAR(20) NOT NULL DEFAULT 'NEW',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`,
     `CREATE TABLE IF NOT EXISTS makeup_services (
       id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -352,6 +362,60 @@ const route = (fn) => async (req, res) => {
     res.status(500).json({ message: "Server error. Please try again." });
   }
 };
+
+const feedbackRateLimits = new Map();
+const FEEDBACK_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const FEEDBACK_RATE_LIMIT_MAX = 5;
+
+function isFeedbackRateLimited(ip) {
+  const now = Date.now();
+  for (const [key, entry] of feedbackRateLimits) {
+    if (entry.resetAt <= now) feedbackRateLimits.delete(key);
+  }
+
+  const entry = feedbackRateLimits.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    feedbackRateLimits.set(ip, { count: 1, resetAt: now + FEEDBACK_RATE_LIMIT_WINDOW_MS });
+    return false;
+  }
+  if (entry.count >= FEEDBACK_RATE_LIMIT_MAX) return true;
+  entry.count += 1;
+  return false;
+}
+
+app.post("/api/feedback", route(async (req, res) => {
+  if (String(req.body?.website || "").trim()) {
+    return res.status(201).json({ message: "Thanks, your report was received." });
+  }
+  if (isFeedbackRateLimited(req.ip || req.socket.remoteAddress || "unknown")) {
+    return res.status(429).json({ message: "Too many reports. Please try again later." });
+  }
+
+  const category = String(req.body?.category || "").trim();
+  const description = String(req.body?.description || "").trim();
+  const email = String(req.body?.email || "").trim();
+  const pageUrl = String(req.body?.pageUrl || "").trim();
+  const allowedCategories = ["Website bug", "Product or stock", "Booking", "Other"];
+
+  if (!allowedCategories.includes(category)) {
+    return res.status(400).json({ message: "Choose a report category." });
+  }
+  if (description.length < 10 || description.length > 2000) {
+    return res.status(400).json({ message: "Describe the issue in 10 to 2000 characters." });
+  }
+  if (email.length > 254 || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+    return res.status(400).json({ message: "Enter a valid email address or leave it empty." });
+  }
+  if (pageUrl.length > 2048) {
+    return res.status(400).json({ message: "Page address is too long." });
+  }
+
+  const result = await pool.query(
+    "INSERT INTO feedback_reports (category, description, email, page_url) VALUES ($1, $2, $3, $4)",
+    [category, description, email || null, pageUrl || null]
+  );
+  res.status(201).json({ id: result.insertId, message: "Thanks, your report was received." });
+}));
 
 async function getAuthenticatedAdmin(req) {
   const header = req.headers.authorization || "";
@@ -883,6 +947,44 @@ app.delete("/api/admin/makeup/bookings/:id", needLogin, route(async (req, res) =
 app.get("/api/admin/users", needLogin, route(async (req, res) => {
   const { rows } = await pool.query("SELECT id, username, role FROM users ORDER BY id");
   res.json(rows);
+}));
+
+app.get("/api/admin/feedback", needLogin, route(async (req, res) => {
+  const { rows } = await pool.query(`
+    SELECT id, category, description, email, page_url AS pageUrl,
+      status, created_at AS createdAt
+    FROM feedback_reports
+    ORDER BY created_at DESC, id DESC
+  `);
+  res.json(rows);
+}));
+
+app.patch("/api/admin/feedback/:id", needLogin, route(async (req, res) => {
+  const id = Number(req.params.id);
+  const status = String(req.body?.status || "");
+  if (!Number.isInteger(id) || id < 1) {
+    return res.status(400).json({ message: "Invalid report id." });
+  }
+  if (!["NEW", "IN_PROGRESS", "RESOLVED"].includes(status)) {
+    return res.status(400).json({ message: "Invalid report status." });
+  }
+
+  const result = await pool.query(
+    "UPDATE feedback_reports SET status = $1 WHERE id = $2",
+    [status, id]
+  );
+  if (!result.rowCount) return res.status(404).json({ message: "Report not found." });
+  res.json({ id, status });
+}));
+
+app.delete("/api/admin/feedback/:id", needLogin, route(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) {
+    return res.status(400).json({ message: "Invalid report id." });
+  }
+  const result = await pool.query("DELETE FROM feedback_reports WHERE id = $1", [id]);
+  if (!result.rowCount) return res.status(404).json({ message: "Report not found." });
+  res.status(204).end();
 }));
 
 app.post("/api/admin/credentials/reset", route(async (req, res) => {

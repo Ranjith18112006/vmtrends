@@ -538,6 +538,7 @@
       <a href="#products" data-admin-page-link="products">Product Catalog</a>
       <a href="#services" data-admin-page-link="services">Makeup Services</a>
       <a href="#bookings" data-admin-page-link="bookings">Function Bookings</a>
+      <a href="#reports" data-admin-page-link="reports">Bug Reports <span id="feedbackReportCount" class="booking-count"></span></a>
       <a href="#previous-work" data-admin-page-link="previous-work">Previous Makeup Work</a>
       <a href="#settings" data-admin-page-link="settings">Categories &amp; Access</a>
     </nav>
@@ -558,6 +559,7 @@
           <a href="#products" data-admin-page-link="products"><strong>Product Catalog</strong><span>Manage products, prices, photos, and stock</span></a>
           <a href="#services" data-admin-page-link="services"><strong>Makeup Services</strong><span>Add or update services for clients</span></a>
           <a href="#bookings" data-admin-page-link="bookings"><strong>Function Bookings</strong><span>Review requests and update booking status</span></a>
+          <a href="#reports" data-admin-page-link="reports"><strong>Bug Reports</strong><span>Read and track problems reported by customers</span></a>
           <a href="#previous-work" data-admin-page-link="previous-work"><strong>Previous Makeup Work</strong><span>Upload and organize client photo galleries</span></a>
           <a href="#settings" data-admin-page-link="settings"><strong>Categories &amp; Access</strong><span>Manage shop categories and admin users</span></a>
         </div>
@@ -726,6 +728,15 @@
         <ul id="makeupBookingsList" class="list" style="margin-top:16px"></ul>
       </section>
 
+      <section class="panel" id="feedbackReports" data-admin-page="reports">
+        <div class="panel-head">
+          <h3>Customer Bug Reports <span class="meta" id="feedbackPanelCount"></span></h3>
+          <button type="button" class="btn-secondary btn-sm" id="refreshFeedbackReports">Refresh</button>
+        </div>
+        <p style="margin-top:-8px;color:var(--muted)">Reports submitted through the public “Report a problem” form appear here.</p>
+        <ul id="feedbackReportsList" class="list"></ul>
+      </section>
+
       <section class="panel" id="makeupPreviousWork" data-admin-page="previous-work">
         <div class="panel-head">
           <h3>Previous Makeup Work</h3>
@@ -841,6 +852,7 @@
     const productList = document.getElementById('productList');
     const categoryList = document.getElementById('categoryList');
     const adminUserList = document.getElementById('adminUserList');
+    const feedbackReportsList = document.getElementById('feedbackReportsList');
     const productCategory = document.getElementById('productCategory');
     const statsGrid = document.getElementById('statsGrid');
     const lowStockList = document.getElementById('lowStockList');
@@ -1264,6 +1276,80 @@
       `).join('');
     }
 
+    async function loadFeedbackReports() {
+      const reports = await ajax('/api/admin/feedback');
+      const openCount = reports.filter(report => report.status !== 'RESOLVED').length;
+      document.getElementById('feedbackReportCount').textContent = openCount || '';
+      document.getElementById('feedbackPanelCount').textContent =
+        reports.length ? `${openCount} open · ${reports.length} total` : 'No reports yet';
+      feedbackReportsList.innerHTML = reports.length
+        ? reports.map(report => `
+          <li class="list-item">
+            <div class="list-item-main">
+              <div>
+                <strong>#${report.id} · ${escapeHtml(report.category)}</strong>
+                <div class="meta">${escapeHtml(new Date(report.createdAt).toLocaleString())}${report.email ? ` · Reply to: ${escapeHtml(report.email)}` : ''}</div>
+                ${report.pageUrl ? `<div class="meta">Page: ${escapeHtml(report.pageUrl)}</div>` : ''}
+                <p style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0">${escapeHtml(report.description)}</p>
+                <span class="stock-badge ${report.status === 'RESOLVED' ? 'ok' : 'low'}">${report.status === 'IN_PROGRESS' ? 'In progress' : report.status === 'RESOLVED' ? 'Resolved' : 'New'}</span>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <select aria-label="Report status" data-feedback-report-status="${report.id}" style="margin:0;min-width:130px">
+                <option value="NEW" ${report.status === 'NEW' ? 'selected' : ''}>New</option>
+                <option value="IN_PROGRESS" ${report.status === 'IN_PROGRESS' ? 'selected' : ''}>In progress</option>
+                <option value="RESOLVED" ${report.status === 'RESOLVED' ? 'selected' : ''}>Resolved</option>
+              </select>
+              <button type="button" class="btn-danger btn-sm" data-delete-feedback-report="${report.id}">Delete</button>
+            </div>
+          </li>
+        `).join('')
+        : '<li style="padding:16px;color:var(--muted)">No customer reports yet.</li>';
+    }
+
+    feedbackReportsList.addEventListener('change', async event => {
+      const select = event.target.closest('[data-feedback-report-status]');
+      if (!select) return;
+      select.disabled = true;
+      try {
+        await ajax(`/api/admin/feedback/${select.dataset.feedbackReportStatus}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: select.value })
+        });
+        showToast('Report status updated');
+        await loadFeedbackReports();
+      } catch (error) {
+        showToast(error.message);
+        try {
+          await loadFeedbackReports();
+        } catch (refreshError) {
+          showToast(refreshError.message);
+        }
+      }
+    });
+
+    feedbackReportsList.addEventListener('click', async event => {
+      const button = event.target.closest('[data-delete-feedback-report]');
+      if (!button || !confirm('Delete this customer report?')) return;
+      try {
+        await ajax(`/api/admin/feedback/${button.dataset.deleteFeedbackReport}`, { method: 'DELETE' });
+        showToast('Report deleted');
+        await loadFeedbackReports();
+      } catch (error) {
+        showToast(error.message);
+      }
+    });
+
+    document.getElementById('refreshFeedbackReports').addEventListener('click', async () => {
+      try {
+        await loadFeedbackReports();
+        showToast('Reports refreshed');
+      } catch (error) {
+        showToast(error.message);
+      }
+    });
+
     async function loadMakeupServices() {
       MAKEUP_SERVICES = await ajax('/api/admin/makeup/services');
       document.getElementById('homeServicesCount').textContent = MAKEUP_SERVICES.length;
@@ -1434,6 +1520,7 @@
       await loadMakeupServices();
       await loadMakeupBookings();
       await loadMakeupPortfolio();
+      await loadFeedbackReports();
     }
 
     function resetPortfolioForm() {

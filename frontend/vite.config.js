@@ -19,6 +19,7 @@ export default defineConfig({
         index: path.join(frontendDirectory, "public", "index.html"),
         admin: path.join(frontendDirectory, "public", "admin.html"),
         adminReset: path.join(frontendDirectory, "public", "admin-reset.html"),
+        reportIssue: path.join(frontendDirectory, "public", "report-issue.html"),
         makeup: path.join(frontendDirectory, "public", "makeup.html"),
         makeupRedirect: path.join(frontendDirectory, "public", "makeup", "index.html"),
       },
