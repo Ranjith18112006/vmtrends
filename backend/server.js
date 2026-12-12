@@ -140,23 +140,12 @@ async function setupDatabase() {
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       CONSTRAINT makeup_portfolio_comments_fk FOREIGN KEY (portfolio_id) REFERENCES makeup_portfolio(id) ON DELETE CASCADE
     )`,
-    `CREATE TABLE IF NOT EXISTS makeup_gallery_requests (
-      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-      customer_name VARCHAR(120) NOT NULL,
-      phone VARCHAR(16) NOT NULL,
-      status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
-      access_pin_hash VARCHAR(255),
-      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      INDEX makeup_gallery_requests_status_created (status, created_at)
-    )`,
-    `CREATE TABLE IF NOT EXISTS makeup_gallery_sessions (
+    `CREATE TABLE IF NOT EXISTS makeup_gallery_phone_sessions (
       token_hash CHAR(64) NOT NULL PRIMARY KEY,
-      request_id INT NOT NULL,
+      phone VARCHAR(16) NOT NULL,
       expires_at DATETIME NOT NULL,
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      CONSTRAINT makeup_gallery_sessions_request_fk FOREIGN KEY (request_id) REFERENCES makeup_gallery_requests(id) ON DELETE CASCADE,
-      INDEX makeup_gallery_sessions_expiry (expires_at)
+      INDEX makeup_gallery_phone_sessions_expiry (expires_at)
     )`,
   ];
   for (const table of tables) await pool.query(table);
@@ -479,22 +468,20 @@ async function needGalleryAccess(req, res, next) {
     const header = req.headers.authorization || "";
     const token = header.startsWith("Bearer ") ? header.slice(7) : "";
     if (!/^[a-f0-9]{64}$/i.test(token)) {
-      return res.status(401).json({ message: "Register and enter your gallery PIN to view previous work" });
+      return res.status(401).json({ message: "Enter the phone number used for your makeup booking to view previous work" });
     }
 
     const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
     const { rows } = await pool.query(`
-      SELECT s.request_id AS requestId
-      FROM makeup_gallery_sessions s
-      JOIN makeup_gallery_requests r ON r.id = s.request_id
-      WHERE s.token_hash = $1 AND s.expires_at > CURRENT_TIMESTAMP AND r.status = 'APPROVED'
+      SELECT s.phone
+      FROM makeup_gallery_phone_sessions s
+      WHERE s.token_hash = $1 AND s.expires_at > CURRENT_TIMESTAMP
       LIMIT 1
     `, [tokenHash]);
     if (!rows.length) {
-      return res.status(401).json({ message: "Your gallery access has expired. Enter your PIN again." });
+      return res.status(401).json({ message: "Your gallery session expired. Enter your phone number again." });
     }
     res.set("Cache-Control", "private, no-store, max-age=0");
-    req.galleryRequestId = rows[0].requestId;
     req.galleryTokenHash = tokenHash;
     next();
   } catch (error) {
@@ -558,9 +545,11 @@ async function migrateLegacyPortfolioMedia() {
 }
 
 function normalizeGalleryPhone(value) {
-  const phone = String(value || "").trim().replace(/[\s().-]/g, "");
-  if (!/^\+?\d{10,15}$/.test(phone)) return null;
-  return phone.replace(/^\+/, "");
+  const phone = String(value || "").trim();
+  if (!/^\+?[\d\s().-]+$/.test(phone)) return null;
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 10 || digits.length > 15) return null;
+  return digits.slice(-10);
 }
 
 function isGalleryRateLimited(key, limit, windowMs) {
@@ -641,122 +630,45 @@ async function servePortfolioMedia(req, res, isAdmin) {
   });
 }
 
-app.post("/api/makeup/gallery/requests", route(async (req, res) => {
-  const ip = req.ip || req.socket.remoteAddress || "unknown";
-  if (isGalleryRateLimited(`request:${ip}`, 5, 60 * 60 * 1000)) {
-    return res.status(429).json({ message: "Too many requests. Please try again later." });
-  }
-  const name = String(req.body?.name || "").trim();
-  const phone = normalizeGalleryPhone(req.body?.phone);
-  if (!name || name.length > 120 || !phone) {
-    return res.status(400).json({ message: "Enter your name and a valid phone number" });
-  }
-
-  const { rows: pending } = await pool.query(
-    "SELECT id FROM makeup_gallery_requests WHERE phone = $1 AND status = 'PENDING' LIMIT 1",
-    [phone]
-  );
-  if (pending.length) {
-    return res.status(409).json({ message: "Your request is already waiting for an admin call" });
-  }
-  const { rows: approved } = await pool.query(
-    "SELECT id FROM makeup_gallery_requests WHERE phone = $1 AND status = 'APPROVED' LIMIT 1",
-    [phone]
-  );
-  if (approved.length) {
-    return res.status(409).json({ message: "This number is approved already. Enter the PIN shared by the admin." });
-  }
-
-  await pool.query(
-    "INSERT INTO makeup_gallery_requests (customer_name, phone) VALUES ($1, $2)",
-    [name, phone]
-  );
-  res.status(201).json({ message: "Request received. Our admin will call to verify your previous makeup registration." });
-}));
-
 app.post("/api/makeup/gallery/access", route(async (req, res) => {
   const phone = normalizeGalleryPhone(req.body?.phone);
-  const pin = String(req.body?.pin || "").trim();
   const ip = req.ip || req.socket.remoteAddress || "unknown";
-  if (!phone || !/^\d{8}$/.test(pin)) {
-    return res.status(400).json({ message: "Enter your registered phone number and 8-digit PIN" });
+  if (!phone) {
+    return res.status(400).json({ message: "Enter the phone number used for your makeup booking" });
   }
-  if (isGalleryRateLimited(`access:${ip}:${phone}`, 8, 15 * 60 * 1000)) {
-    return res.status(429).json({ message: "Too many attempts. Please wait 15 minutes before trying again." });
+  if (isGalleryRateLimited(`gallery-access-ip:${ip}`, 30, 60 * 60 * 1000) ||
+      isGalleryRateLimited(`gallery-access-phone:${phone}`, 10, 15 * 60 * 1000)) {
+    return res.status(429).json({ message: "Too many attempts. Please wait a little before trying again." });
   }
 
-  const { rows } = await pool.query(
-    "SELECT id, customer_name AS customerName, phone, access_pin_hash AS accessPinHash FROM makeup_gallery_requests WHERE phone = $1 AND status = 'APPROVED' ORDER BY updated_at DESC LIMIT 1",
-    [phone]
+  const { rows: clientPhones } = await pool.query(
+    "SELECT phone FROM makeup_bookings WHERE phone IS NOT NULL"
   );
-  if (!rows.length || !rows[0].accessPinHash || !await bcrypt.compare(pin, rows[0].accessPinHash)) {
-    return res.status(401).json({ message: "Phone number or PIN is incorrect, or access has not been approved" });
+  if (!clientPhones.some(row => normalizeGalleryPhone(row.phone) === phone)) {
+    return res.status(403).json({ message: "We couldn't find a makeup booking with that number. Check the number used for your booking." });
   }
 
   const token = crypto.randomBytes(32).toString("hex");
   const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
   await pool.query(
-    "DELETE FROM makeup_gallery_sessions WHERE expires_at <= CURRENT_TIMESTAMP"
+    "DELETE FROM makeup_gallery_phone_sessions WHERE expires_at <= CURRENT_TIMESTAMP"
   );
   await pool.query(
-    "INSERT INTO makeup_gallery_sessions (token_hash, request_id, expires_at) VALUES ($1, $2, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 12 HOUR))",
-    [tokenHash, rows[0].id]
+    "INSERT INTO makeup_gallery_phone_sessions (token_hash, phone, expires_at) VALUES ($1, $2, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 12 HOUR))",
+    [tokenHash, phone]
   );
   res.set("Cache-Control", "no-store").json({
     token,
-    watermark: `Private viewing · ${rows[0].customerName} · ••••${rows[0].phone.slice(-4)}`,
+    watermark: `Private viewing · ••••${phone.slice(-4)}`,
   });
 }));
 
 app.delete("/api/makeup/gallery/session", needGalleryAccess, route(async (req, res) => {
   await pool.query(
-    "DELETE FROM makeup_gallery_sessions WHERE token_hash = $1",
+    "DELETE FROM makeup_gallery_phone_sessions WHERE token_hash = $1",
     [req.galleryTokenHash]
   );
   res.status(204).end();
-}));
-
-app.get("/api/admin/makeup/gallery-requests", needLogin, route(async (_req, res) => {
-  const { rows } = await pool.query(`
-    SELECT id, customer_name AS customerName, phone, status, created_at AS createdAt
-    FROM makeup_gallery_requests
-    ORDER BY CASE WHEN status = 'PENDING' THEN 0 ELSE 1 END, created_at DESC
-    LIMIT 100
-  `);
-  res.json(rows);
-}));
-
-app.patch("/api/admin/makeup/gallery-requests/:id", needLogin, route(async (req, res) => {
-  const requestId = Number(req.params.id);
-  const action = String(req.body?.action || "");
-  if (!Number.isSafeInteger(requestId) || requestId <= 0 ||
-      !["approve", "reject", "revoke"].includes(action)) {
-    return res.status(400).json({ message: "Choose a valid gallery request action" });
-  }
-
-  const { rows } = await pool.query(
-    "SELECT id FROM makeup_gallery_requests WHERE id = $1",
-    [requestId]
-  );
-  if (!rows.length) return res.status(404).json({ message: "Gallery request not found" });
-
-  if (action === "approve") {
-    const pin = String(crypto.randomInt(10000000, 100000000));
-    const pinHash = await hashPassword(pin);
-    await pool.query("DELETE FROM makeup_gallery_sessions WHERE request_id = $1", [requestId]);
-    await pool.query(
-      "UPDATE makeup_gallery_requests SET status = 'APPROVED', access_pin_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
-      [pinHash, requestId]
-    );
-    return res.set("Cache-Control", "no-store").json({ status: "APPROVED", pin });
-  }
-
-  await pool.query("DELETE FROM makeup_gallery_sessions WHERE request_id = $1", [requestId]);
-  await pool.query(
-    "UPDATE makeup_gallery_requests SET status = 'REJECTED', access_pin_hash = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $1",
-    [requestId]
-  );
-  res.json({ status: "REJECTED" });
 }));
 
 app.get("/api/makeup/portfolio/:id/media/:index", needGalleryAccess, route(async (req, res) => {
@@ -784,6 +696,24 @@ function matchesMediaSignature(mediaType, bytes) {
     return bytes.length >= 4 && bytes.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
   }
   return false;
+}
+
+function readPortfolioMediaData(data) {
+  const match = String(data || "").match(
+    /^data:(image\/jpeg|image\/png|image\/webp|video\/mp4|video\/webm|video\/quicktime);base64,([A-Za-z0-9+/=\r\n]+)$/i
+  );
+  if (!match) {
+    return { error: "Choose a JPG, PNG, WebP, MP4, WebM, or MOV file", status: 400 };
+  }
+  const mediaType = match[1].toLowerCase();
+  const bytes = Buffer.from(match[2], "base64");
+  if (!bytes.length || bytes.length > MAX_PORTFOLIO_MEDIA_BYTES) {
+    return { error: "Photo or video must be no larger than 25 MB", status: 413 };
+  }
+  if (!matchesMediaSignature(mediaType, bytes)) {
+    return { error: "The selected file contents do not match its file type", status: 400 };
+  }
+  return { mediaType, bytes };
 }
 
 app.get("/api/makeup/portfolio", needGalleryAccess, route(async (req, res) => {
@@ -922,28 +852,38 @@ app.delete("/api/admin/makeup/comments/:id", needLogin, route(async (req, res) =
 }));
 
 app.post("/api/admin/makeup/portfolio/upload", needLogin, route(async (req, res) => {
-  const match = String(req.body?.data || "").match(
-    /^data:(image\/jpeg|image\/png|image\/webp|video\/mp4|video\/webm|video\/quicktime);base64,([A-Za-z0-9+/=\r\n]+)$/i
-  );
-  if (!match) {
-    return res.status(400).json({ message: "Choose a JPG, PNG, WebP, MP4, WebM, or MOV file" });
+  const media = readPortfolioMediaData(req.body?.data);
+  if (media.error) return res.status(media.status).json({ message: media.error });
+
+  await fs.promises.mkdir(PORTFOLIO_MEDIA_DIR, { recursive: true });
+  const filename = `${crypto.randomUUID()}.${PORTFOLIO_MEDIA_TYPES[media.mediaType]}`;
+  await fs.promises.writeFile(path.join(PORTFOLIO_MEDIA_DIR, filename), media.bytes, { flag: "wx" });
+  res.status(201).json({
+    mediaUrl: `/uploads/makeup/${filename}`,
+    mediaType: media.mediaType.startsWith("video/") ? "video" : "image",
+  });
+}));
+
+app.post("/api/admin/makeup/portfolio/restore-media", needLogin, route(async (req, res) => {
+  const filename = String(req.body?.filename || "");
+  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.(?:jpg|png|webp|mp4|webm|mov)$/i.test(filename)) {
+    return res.status(400).json({ message: "Choose a saved gallery file with its original filename" });
   }
-  const mediaType = match[1].toLowerCase();
-  const bytes = Buffer.from(match[2], "base64");
-  if (!bytes.length || bytes.length > MAX_PORTFOLIO_MEDIA_BYTES) {
-    return res.status(413).json({ message: "Photo or video must be no larger than 25 MB" });
-  }
-  if (!matchesMediaSignature(mediaType, bytes)) {
-    return res.status(400).json({ message: "The selected file contents do not match its file type" });
+  const media = readPortfolioMediaData(req.body?.data);
+  if (media.error) return res.status(media.status).json({ message: media.error });
+  const extension = path.extname(filename).slice(1).toLowerCase();
+  if (extension !== PORTFOLIO_MEDIA_TYPES[media.mediaType]) {
+    return res.status(400).json({ message: "The saved filename does not match the file type" });
   }
 
   await fs.promises.mkdir(PORTFOLIO_MEDIA_DIR, { recursive: true });
-  const filename = `${crypto.randomUUID()}.${PORTFOLIO_MEDIA_TYPES[mediaType]}`;
-  await fs.promises.writeFile(path.join(PORTFOLIO_MEDIA_DIR, filename), bytes, { flag: "wx" });
-  res.status(201).json({
-    mediaUrl: `/uploads/makeup/${filename}`,
-    mediaType: mediaType.startsWith("video/") ? "video" : "image",
-  });
+  try {
+    await fs.promises.writeFile(path.join(PORTFOLIO_MEDIA_DIR, filename), media.bytes, { flag: "wx" });
+  } catch (error) {
+    if (error.code === "EEXIST") return res.json({ restored: false });
+    throw error;
+  }
+  res.status(201).json({ restored: true });
 }));
 
 function readPortfolioItem(body) {

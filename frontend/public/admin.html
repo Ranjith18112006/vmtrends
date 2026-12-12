@@ -525,9 +525,6 @@
         <a href="#bookings" data-admin-page-link="bookings" class="btn-bookings" id="bookingMenuLink">
           Function Bookings <span class="booking-count" id="pendingBookingCount"></span>
         </a>
-        <a href="#gallery-access" data-admin-page-link="gallery-access" class="btn-bookings">
-          Photo Access <span class="booking-count" id="galleryAccessCount"></span>
-        </a>
         <a href="/" target="_blank" class="btn-store">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
           Open Shop
@@ -542,7 +539,6 @@
       <a href="#services" data-admin-page-link="services">Makeup Services</a>
       <a href="#bookings" data-admin-page-link="bookings">Function Bookings</a>
       <a href="#reports" data-admin-page-link="reports">Bug Reports <span id="feedbackReportCount" class="booking-count"></span></a>
-      <a href="#gallery-access" data-admin-page-link="gallery-access">Private Photo Access <span id="galleryNavCount" class="booking-count"></span></a>
       <a href="#previous-work" data-admin-page-link="previous-work">Previous Makeup Work</a>
       <a href="#settings" data-admin-page-link="settings">Categories &amp; Access</a>
     </nav>
@@ -564,7 +560,6 @@
           <a href="#services" data-admin-page-link="services"><strong>Makeup Services</strong><span>Add or update services for clients</span></a>
           <a href="#bookings" data-admin-page-link="bookings"><strong>Function Bookings</strong><span>Review requests and update booking status</span></a>
           <a href="#reports" data-admin-page-link="reports"><strong>Bug Reports</strong><span>Read and track problems reported by customers</span></a>
-          <a href="#gallery-access" data-admin-page-link="gallery-access"><strong>Private Photo Access</strong><span>Call, verify, and approve previous makeup clients</span></a>
           <a href="#previous-work" data-admin-page-link="previous-work"><strong>Previous Makeup Work</strong><span>Upload and organize client photo galleries</span></a>
           <a href="#settings" data-admin-page-link="settings"><strong>Categories &amp; Access</strong><span>Manage shop categories and admin users</span></a>
         </div>
@@ -742,18 +737,10 @@
         <ul id="feedbackReportsList" class="list"></ul>
       </section>
 
-      <section class="panel" id="makeupGalleryAccess" data-admin-page="gallery-access">
-        <div class="panel-head">
-          <h3>Private Previous-Work Photo Access <span class="meta" id="galleryRequestPanelCount"></span></h3>
-          <p style="width:100%;margin:0;color:var(--muted);font-size:13px">Call the person and confirm they registered for makeup before approving. Approving generates an 8-digit PIN; share it with them on the verification call. This is only for viewing previous-work photos, not a makeup booking or order.</p>
-        </div>
-        <ul id="galleryAccessList" class="list"></ul>
-      </section>
-
       <section class="panel" id="makeupPreviousWork" data-admin-page="previous-work">
         <div class="panel-head">
           <h3>Previous Makeup Work</h3>
-          <span class="meta">Add multiple photos or a full folder. These photos are private and visible only to approved previous clients.</span>
+          <span class="meta">Add multiple photos or a full folder. These photos are private and visible to clients whose phone matches a makeup booking.</span>
         </div>
         <form id="portfolioForm">
           <input id="portfolioId" type="hidden">
@@ -792,6 +779,15 @@
             <button type="button" class="btn-secondary btn-sm" id="resetPortfolioForm">Reset</button>
           </div>
         </form>
+        <section class="panel" style="margin-top:18px">
+          <div class="panel-head">
+            <h3>Restore saved private photos</h3>
+          </div>
+          <p style="color:var(--muted)">After setting up a persistent disk and PORTFOLIO_MEDIA_DIR, choose the saved makeup photo folder once. Original filenames restore links for existing gallery entries.</p>
+          <input id="portfolioRestoreFiles" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" webkitdirectory directory multiple>
+          <button type="button" class="btn-secondary btn-sm" id="restorePortfolioMedia" style="margin-top:10px">Restore saved photos</button>
+          <p id="portfolioRestoreStatus" role="status" style="color:var(--muted)"></p>
+        </section>
         <ul id="portfolioList" class="list" style="margin-top:16px"></ul>
         <section class="panel" style="margin-top:18px">
           <div class="panel-head">
@@ -877,7 +873,6 @@
     const makeupBookingForm = document.getElementById('makeupBookingForm');
     const makeupServicesList = document.getElementById('makeupServicesList');
     const makeupBookingsList = document.getElementById('makeupBookingsList');
-    const galleryAccessList = document.getElementById('galleryAccessList');
     const portfolioForm = document.getElementById('portfolioForm');
     const portfolioList = document.getElementById('portfolioList');
     const portfolioCommentsList = document.getElementById('portfolioCommentsList');
@@ -885,6 +880,7 @@
     const portfolioFolderFiles = document.getElementById('portfolioFolderFiles');
     const portfolioVideoFile = document.getElementById('portfolioVideoFile');
     const portfolioMediaPreview = document.getElementById('portfolioMediaPreview');
+    const portfolioRestoreFiles = document.getElementById('portfolioRestoreFiles');
 
     let ALL_PRODUCTS = [];
     let ALL_CATEGORIES = [];
@@ -896,7 +892,6 @@
     let portfolioPreviewObjectUrls = [];
     let portfolioAdminPreviewObjectUrls = [];
     let knownBookingIds = null;
-    let knownGalleryRequestIds = null;
     let bookingPollTimer = null;
     let bookingPollErrorNotified = false;
 
@@ -1541,92 +1536,11 @@
       }
     }
 
-    async function loadGalleryRequests() {
-      const requests = await ajax('/api/admin/makeup/gallery-requests');
-      const previousIds = knownGalleryRequestIds;
-      const currentIds = new Set(requests.map(request => request.id));
-      const newRequests = previousIds
-        ? requests.filter(request => request.status === 'PENDING' && !previousIds.has(request.id))
-        : [];
-      knownGalleryRequestIds = currentIds;
-      const pendingCount = requests.filter(request => request.status === 'PENDING').length;
-      document.getElementById('galleryAccessCount').textContent = pendingCount || '';
-      document.getElementById('galleryNavCount').textContent = pendingCount || '';
-      document.getElementById('galleryRequestPanelCount').textContent =
-        pendingCount ? `· ${pendingCount} waiting for a verification call` : '· No pending requests';
-      galleryAccessList.innerHTML = requests.length
-        ? requests.map(request => `
-          <li class="list-item">
-            <div class="list-item-main">
-              <div>
-                <strong>#${request.id} · ${escapeHtml(request.customerName)}</strong>
-                <div class="meta">${escapeHtml(request.phone)} · Requested ${escapeHtml(new Date(request.createdAt).toLocaleString())}</div>
-                <span class="stock-badge ${request.status === 'APPROVED' ? 'ok' : request.status === 'REJECTED' ? 'out' : 'low'}">${escapeHtml(request.status)}</span>
-              </div>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <a class="btn-secondary btn-sm" href="tel:${escapeHtml(String(request.phone).replace(/[^\d+]/g, ''))}">Call to verify</a>
-              ${request.status === 'PENDING' ? `
-                <button type="button" class="btn-brand btn-sm" data-gallery-request-action="approve" data-gallery-request-id="${request.id}" data-gallery-request-name="${escapeHtml(request.customerName)}">Approve + create PIN</button>
-                <button type="button" class="btn-danger btn-sm" data-gallery-request-action="reject" data-gallery-request-id="${request.id}">Reject</button>
-              ` : request.status === 'APPROVED' ? `
-                <button type="button" class="btn-danger btn-sm" data-gallery-request-action="revoke" data-gallery-request-id="${request.id}">Revoke access</button>
-              ` : ''}
-            </div>
-          </li>
-        `).join('')
-        : '<li style="padding:16px;color:var(--muted)">No gallery access requests yet.</li>';
-      for (const request of newRequests) {
-        showToast(`New private photo access request from ${request.customerName}`);
-        if ('Notification' in window && Notification.permission === 'granted') {
-          const notification = new Notification('New VMTrends private photo request', {
-            body: `${request.customerName} · ${request.phone}`,
-            tag: `gallery-request-${request.id}`
-          });
-          notification.onclick = () => {
-            window.focus();
-            showAdminPage('gallery-access');
-            notification.close();
-          };
-        }
-      }
-    }
-
-    galleryAccessList.addEventListener('click', async event => {
-      const button = event.target.closest('[data-gallery-request-action]');
-      if (!button) return;
-      const action = button.dataset.galleryRequestAction;
-      const requestId = button.dataset.galleryRequestId;
-      const confirmed = action === 'approve'
-        ? confirm(`Have you called ${button.dataset.galleryRequestName} and confirmed they registered for makeup? Approve only after verification.`)
-        : confirm(action === 'revoke'
-          ? 'Revoke this person’s private gallery access?'
-          : 'Reject this private gallery access request?');
-      if (!confirmed) return;
-      button.disabled = true;
-      try {
-        const result = await ajax(`/api/admin/makeup/gallery-requests/${requestId}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action })
-        });
-        if (result.pin) {
-          window.alert(`Verified access PIN: ${result.pin}\n\nShare this PIN with the person by phone. It is shown only once here.`);
-        } else {
-          showToast(action === 'revoke' ? 'Gallery access revoked' : 'Gallery request rejected');
-        }
-        await loadGalleryRequests();
-      } catch (error) {
-        showToast(error.message);
-        button.disabled = false;
-      }
-    });
-
     function startBookingNotifications() {
       if (bookingPollTimer) clearInterval(bookingPollTimer);
       bookingPollTimer = setInterval(async () => {
         try {
-          await Promise.all([loadMakeupBookings(), loadGalleryRequests()]);
+          await loadMakeupBookings();
         } catch (error) {
           if (!bookingPollErrorNotified) {
             showToast('Booking notifications paused: ' + error.message);
@@ -1644,7 +1558,6 @@
       await loadProducts();
       await loadMakeupServices();
       await loadMakeupBookings();
-      await loadGalleryRequests();
       await loadMakeupPortfolio();
       await loadFeedbackReports();
     }
@@ -1705,6 +1618,47 @@
         reader.readAsDataURL(file);
       });
     }
+
+    document.getElementById('restorePortfolioMedia').addEventListener('click', async event => {
+      const button = event.currentTarget;
+      const status = document.getElementById('portfolioRestoreStatus');
+      const files = Array.from(portfolioRestoreFiles.files || []);
+      const filenamePattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.(?:jpg|png|webp|mp4|webm|mov)$/i;
+      const restorableFiles = files.filter(file => filenamePattern.test(file.name));
+      if (!restorableFiles.length) {
+        status.textContent = 'Choose the saved private photo folder. No original gallery files were found.';
+        return;
+      }
+
+      button.disabled = true;
+      let restored = 0;
+      let alreadyPresent = 0;
+      try {
+        for (let offset = 0; offset < restorableFiles.length; offset += 2) {
+          const batch = restorableFiles.slice(offset, offset + 2);
+          const results = await Promise.all(batch.map(async file => ajax('/api/admin/makeup/portfolio/restore-media', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              filename: file.name,
+              data: await readFileAsDataUrl(file)
+            })
+          })));
+          restored += results.filter(result => result.restored).length;
+          alreadyPresent += results.length - results.filter(result => result.restored).length;
+          status.textContent = `Restored ${restored} of ${restorableFiles.length} files…`;
+        }
+        const skipped = files.length - restorableFiles.length;
+        status.textContent = `Done: ${restored} restored, ${alreadyPresent} already present${skipped ? `, ${skipped} unsupported file(s) skipped` : ''}.`;
+        showToast('Saved private gallery photos restored');
+        portfolioRestoreFiles.value = '';
+        await loadMakeupPortfolio();
+      } catch (error) {
+        status.textContent = `Restore stopped: ${error.message}. You can select the same folder and retry safely.`;
+      } finally {
+        button.disabled = false;
+      }
+    });
 
     document.getElementById('resetPortfolioForm').addEventListener('click', resetPortfolioForm);
 
