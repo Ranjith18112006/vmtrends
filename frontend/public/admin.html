@@ -525,6 +525,9 @@
         <a href="#bookings" data-admin-page-link="bookings" class="btn-bookings" id="bookingMenuLink">
           Function Bookings <span class="booking-count" id="pendingBookingCount"></span>
         </a>
+        <a href="#gallery-access" data-admin-page-link="gallery-access" class="btn-bookings">
+          Photo Access <span class="booking-count" id="galleryAccessCount"></span>
+        </a>
         <a href="/" target="_blank" class="btn-store">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
           Open Shop
@@ -539,6 +542,7 @@
       <a href="#services" data-admin-page-link="services">Makeup Services</a>
       <a href="#bookings" data-admin-page-link="bookings">Function Bookings</a>
       <a href="#reports" data-admin-page-link="reports">Bug Reports <span id="feedbackReportCount" class="booking-count"></span></a>
+      <a href="#gallery-access" data-admin-page-link="gallery-access">Private Photo Access <span id="galleryNavCount" class="booking-count"></span></a>
       <a href="#previous-work" data-admin-page-link="previous-work">Previous Makeup Work</a>
       <a href="#settings" data-admin-page-link="settings">Categories &amp; Access</a>
     </nav>
@@ -560,6 +564,7 @@
           <a href="#services" data-admin-page-link="services"><strong>Makeup Services</strong><span>Add or update services for clients</span></a>
           <a href="#bookings" data-admin-page-link="bookings"><strong>Function Bookings</strong><span>Review requests and update booking status</span></a>
           <a href="#reports" data-admin-page-link="reports"><strong>Bug Reports</strong><span>Read and track problems reported by customers</span></a>
+          <a href="#gallery-access" data-admin-page-link="gallery-access"><strong>Private Photo Access</strong><span>Call, verify, and approve previous makeup clients</span></a>
           <a href="#previous-work" data-admin-page-link="previous-work"><strong>Previous Makeup Work</strong><span>Upload and organize client photo galleries</span></a>
           <a href="#settings" data-admin-page-link="settings"><strong>Categories &amp; Access</strong><span>Manage shop categories and admin users</span></a>
         </div>
@@ -737,10 +742,18 @@
         <ul id="feedbackReportsList" class="list"></ul>
       </section>
 
+      <section class="panel" id="makeupGalleryAccess" data-admin-page="gallery-access">
+        <div class="panel-head">
+          <h3>Private Previous-Work Photo Access <span class="meta" id="galleryRequestPanelCount"></span></h3>
+          <p style="width:100%;margin:0;color:var(--muted);font-size:13px">Call the person and confirm they registered for makeup before approving. Approving generates an 8-digit PIN; share it with them on the verification call. This is only for viewing previous-work photos, not a makeup booking or order.</p>
+        </div>
+        <ul id="galleryAccessList" class="list"></ul>
+      </section>
+
       <section class="panel" id="makeupPreviousWork" data-admin-page="previous-work">
         <div class="panel-head">
           <h3>Previous Makeup Work</h3>
-          <span class="meta">Add multiple photos or a full folder to keep each function together. No prices are displayed.</span>
+          <span class="meta">Add multiple photos or a full folder. These photos are private and visible only to approved previous clients.</span>
         </div>
         <form id="portfolioForm">
           <input id="portfolioId" type="hidden">
@@ -768,10 +781,11 @@
             <input id="portfolioVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime">
           </label>
           <small style="color:var(--muted)">Photos are arranged by filename (1, 2, 10). JPG, PNG, WebP, MP4, WebM, or MOV; maximum 25 MB per file.</small>
+          <small style="color:var(--muted)">On Render, use a persistent disk for private photos and set PORTFOLIO_MEDIA_DIR to its mount path.</small>
           <div id="portfolioMediaPreview" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:12px"></div>
           <label style="display:flex;align-items:center;gap:8px">
             <input id="portfolioActive" type="checkbox" checked style="width:auto">
-            Show this previous work on the public makeup page
+            Include this work in the approved-client gallery
           </label>
           <div style="display:flex;gap:10px;margin-top:14px">
             <button type="submit" class="btn-brand btn-sm" id="savePortfolioEntry">Upload Previous Work</button>
@@ -863,6 +877,7 @@
     const makeupBookingForm = document.getElementById('makeupBookingForm');
     const makeupServicesList = document.getElementById('makeupServicesList');
     const makeupBookingsList = document.getElementById('makeupBookingsList');
+    const galleryAccessList = document.getElementById('galleryAccessList');
     const portfolioForm = document.getElementById('portfolioForm');
     const portfolioList = document.getElementById('portfolioList');
     const portfolioCommentsList = document.getElementById('portfolioCommentsList');
@@ -879,7 +894,9 @@
     let selectedPortfolioFiles = [];
     let portfolioMediaItems = [];
     let portfolioPreviewObjectUrls = [];
+    let portfolioAdminPreviewObjectUrls = [];
     let knownBookingIds = null;
+    let knownGalleryRequestIds = null;
     let bookingPollTimer = null;
     let bookingPollErrorNotified = false;
 
@@ -1381,18 +1398,44 @@
       portfolioPreviewObjectUrls.forEach(url => URL.revokeObjectURL(url));
       portfolioPreviewObjectUrls = [];
       portfolioMediaPreview.innerHTML = items.map((item, index) => {
-        const url = item.file ? URL.createObjectURL(item.file) : window.VMTrendsApi.asset(item.url);
+        const url = item.file ? URL.createObjectURL(item.file) : '';
+        const previewUrl = item.file ? '' : item.previewUrl;
         if (item.file) portfolioPreviewObjectUrls.push(url);
         const label = item.file?.name || `Previous makeup work photo ${index + 1}`;
         const preview = item.type === 'video'
-          ? `<video src="${escapeHtml(url)}" controls preload="metadata" playsinline aria-label="${escapeHtml(label)}" style="width:100%;height:130px;object-fit:cover;border-radius:8px;background:#1a1224"></video>`
-          : `<img src="${escapeHtml(url)}" alt="${escapeHtml(label)}" style="width:100%;height:130px;object-fit:cover;border-radius:8px;background:#1a1224">`;
+          ? `<video ${item.file ? `src="${escapeHtml(url)}"` : `data-private-preview="${escapeHtml(previewUrl)}"`} controls preload="metadata" playsinline aria-label="${escapeHtml(label)}" style="width:100%;height:130px;object-fit:cover;border-radius:8px;background:#1a1224"></video>`
+          : `<img ${item.file ? `src="${escapeHtml(url)}"` : `data-private-preview="${escapeHtml(previewUrl)}"`} alt="${escapeHtml(label)}" style="width:100%;height:130px;object-fit:cover;border-radius:8px;background:#1a1224">`;
         return `<div style="position:relative">${preview}<span style="position:absolute;top:6px;left:6px;padding:2px 7px;border-radius:999px;background:rgba(26,18,36,.82);color:white;font-size:12px">${index + 1}</span></div>`;
       }).join('');
+      loadAdminMediaPreviews(portfolioMediaPreview);
+    }
+
+    async function loadAdminMediaPreviews(container) {
+      const mediaElements = Array.from(container.querySelectorAll('[data-private-preview]'));
+      let failed = false;
+      for (const element of mediaElements) {
+        try {
+          const response = await fetch(window.VMTrendsApi.request(element.dataset.privatePreview), {
+            headers: { Authorization: getAuthHeader() },
+            cache: 'no-store'
+          });
+          if (!response.ok) throw new Error('Unable to load private portfolio preview');
+          const objectUrl = URL.createObjectURL(await response.blob());
+          portfolioAdminPreviewObjectUrls.push(objectUrl);
+          element.src = objectUrl;
+        } catch (error) {
+          failed = true;
+          element.removeAttribute('data-private-preview');
+          element.setAttribute('aria-label', 'Private media preview unavailable');
+        }
+      }
+      if (failed) showToast('One or more private portfolio previews could not be loaded');
     }
 
     async function loadMakeupPortfolio() {
       MAKEUP_PORTFOLIO = await ajax('/api/admin/makeup/portfolio');
+      portfolioAdminPreviewObjectUrls.forEach(url => URL.revokeObjectURL(url));
+      portfolioAdminPreviewObjectUrls = [];
       document.getElementById('homePortfolioCount').textContent = MAKEUP_PORTFOLIO.length;
       portfolioList.innerHTML = MAKEUP_PORTFOLIO.length
         ? MAKEUP_PORTFOLIO.map(item => `
@@ -1401,14 +1444,14 @@
               <div class="thumb">
                 ${item.mediaType === 'video'
                   ? '<span aria-label="Video">▶</span>'
-                  : `<img src="${escapeHtml(window.VMTrendsApi.asset(item.mediaUrl))}" alt="${escapeHtml(item.title)}">`}
+                  : `<img data-private-preview="${escapeHtml(item.previewUrl)}" alt="${escapeHtml(item.title)}">`}
               </div>
               <div>
                 <strong>${escapeHtml(item.title)}</strong>
                 <div class="meta">${escapeHtml(item.functionType)}${item.eventDate ? ` · ${escapeHtml(String(item.eventDate).slice(0, 10))}` : ''}</div>
                 <div class="meta">${(item.mediaItems || []).length || 1} ${item.mediaType === 'video' && (item.mediaItems || []).length <= 1 ? 'video' : 'photo'}${((item.mediaItems || []).length || 1) === 1 ? '' : 's'}</div>
                 ${item.details ? `<div class="meta">${escapeHtml(item.details)}</div>` : ''}
-                <span class="stock-badge ${item.active ? 'ok' : 'out'}">${item.active ? 'Shown publicly' : 'Hidden'}</span>
+                <span class="stock-badge ${item.active ? 'ok' : 'out'}">${item.active ? 'In private gallery' : 'Hidden'}</span>
               </div>
             </div>
             <div style="display:flex;gap:8px">
@@ -1418,6 +1461,7 @@
           </li>
         `).join('')
         : '<li style="padding:16px;color:var(--muted)">No previous makeup work uploaded yet.</li>';
+      loadAdminMediaPreviews(portfolioList);
       await loadPortfolioComments();
     }
 
@@ -1497,11 +1541,92 @@
       }
     }
 
+    async function loadGalleryRequests() {
+      const requests = await ajax('/api/admin/makeup/gallery-requests');
+      const previousIds = knownGalleryRequestIds;
+      const currentIds = new Set(requests.map(request => request.id));
+      const newRequests = previousIds
+        ? requests.filter(request => request.status === 'PENDING' && !previousIds.has(request.id))
+        : [];
+      knownGalleryRequestIds = currentIds;
+      const pendingCount = requests.filter(request => request.status === 'PENDING').length;
+      document.getElementById('galleryAccessCount').textContent = pendingCount || '';
+      document.getElementById('galleryNavCount').textContent = pendingCount || '';
+      document.getElementById('galleryRequestPanelCount').textContent =
+        pendingCount ? `· ${pendingCount} waiting for a verification call` : '· No pending requests';
+      galleryAccessList.innerHTML = requests.length
+        ? requests.map(request => `
+          <li class="list-item">
+            <div class="list-item-main">
+              <div>
+                <strong>#${request.id} · ${escapeHtml(request.customerName)}</strong>
+                <div class="meta">${escapeHtml(request.phone)} · Requested ${escapeHtml(new Date(request.createdAt).toLocaleString())}</div>
+                <span class="stock-badge ${request.status === 'APPROVED' ? 'ok' : request.status === 'REJECTED' ? 'out' : 'low'}">${escapeHtml(request.status)}</span>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <a class="btn-secondary btn-sm" href="tel:${escapeHtml(String(request.phone).replace(/[^\d+]/g, ''))}">Call to verify</a>
+              ${request.status === 'PENDING' ? `
+                <button type="button" class="btn-brand btn-sm" data-gallery-request-action="approve" data-gallery-request-id="${request.id}" data-gallery-request-name="${escapeHtml(request.customerName)}">Approve + create PIN</button>
+                <button type="button" class="btn-danger btn-sm" data-gallery-request-action="reject" data-gallery-request-id="${request.id}">Reject</button>
+              ` : request.status === 'APPROVED' ? `
+                <button type="button" class="btn-danger btn-sm" data-gallery-request-action="revoke" data-gallery-request-id="${request.id}">Revoke access</button>
+              ` : ''}
+            </div>
+          </li>
+        `).join('')
+        : '<li style="padding:16px;color:var(--muted)">No gallery access requests yet.</li>';
+      for (const request of newRequests) {
+        showToast(`New private photo access request from ${request.customerName}`);
+        if ('Notification' in window && Notification.permission === 'granted') {
+          const notification = new Notification('New VMTrends private photo request', {
+            body: `${request.customerName} · ${request.phone}`,
+            tag: `gallery-request-${request.id}`
+          });
+          notification.onclick = () => {
+            window.focus();
+            showAdminPage('gallery-access');
+            notification.close();
+          };
+        }
+      }
+    }
+
+    galleryAccessList.addEventListener('click', async event => {
+      const button = event.target.closest('[data-gallery-request-action]');
+      if (!button) return;
+      const action = button.dataset.galleryRequestAction;
+      const requestId = button.dataset.galleryRequestId;
+      const confirmed = action === 'approve'
+        ? confirm(`Have you called ${button.dataset.galleryRequestName} and confirmed they registered for makeup? Approve only after verification.`)
+        : confirm(action === 'revoke'
+          ? 'Revoke this person’s private gallery access?'
+          : 'Reject this private gallery access request?');
+      if (!confirmed) return;
+      button.disabled = true;
+      try {
+        const result = await ajax(`/api/admin/makeup/gallery-requests/${requestId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action })
+        });
+        if (result.pin) {
+          window.alert(`Verified access PIN: ${result.pin}\n\nShare this PIN with the person by phone. It is shown only once here.`);
+        } else {
+          showToast(action === 'revoke' ? 'Gallery access revoked' : 'Gallery request rejected');
+        }
+        await loadGalleryRequests();
+      } catch (error) {
+        showToast(error.message);
+        button.disabled = false;
+      }
+    });
+
     function startBookingNotifications() {
       if (bookingPollTimer) clearInterval(bookingPollTimer);
       bookingPollTimer = setInterval(async () => {
         try {
-          await loadMakeupBookings();
+          await Promise.all([loadMakeupBookings(), loadGalleryRequests()]);
         } catch (error) {
           if (!bookingPollErrorNotified) {
             showToast('Booking notifications paused: ' + error.message);
@@ -1519,6 +1644,7 @@
       await loadProducts();
       await loadMakeupServices();
       await loadMakeupBookings();
+      await loadGalleryRequests();
       await loadMakeupPortfolio();
       await loadFeedbackReports();
     }

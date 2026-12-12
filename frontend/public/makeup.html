@@ -62,6 +62,8 @@
     .portfolio-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}.portfolio-card{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(250px,.65fr);align-items:start;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}.portfolio-gallery{display:grid;align-content:start;gap:6px;padding:10px}.portfolio-gallery.photo-count-1{grid-template-columns:minmax(0,1fr)}.portfolio-gallery.photo-count-2{grid-template-columns:repeat(2,minmax(0,1fr))}.portfolio-gallery.photo-count-3{grid-template-columns:repeat(3,minmax(0,1fr))}.portfolio-gallery.photo-count-4{grid-template-columns:repeat(4,minmax(0,1fr))}.portfolio-media{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#201323}.portfolio-card video{height:auto}.portfolio-copy{min-width:0;padding:20px;border-left:1px solid var(--line)}.portfolio-copy h3{font:700 19px var(--serif);margin:0 0 5px}.portfolio-meta{font-size:12px;font-weight:700;color:var(--brand);text-transform:uppercase;letter-spacing:.04em}.portfolio-copy p{margin:8px 0 0;color:var(--muted);font-size:14px;white-space:pre-wrap}.portfolio-empty{padding:22px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);text-align:center}.portfolio-comments{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.portfolio-comments h4{margin:0 0 9px;font-size:14px}.portfolio-comment{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}.portfolio-comment strong{color:var(--brand)}.portfolio-comment p{margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.portfolio-comment-form{display:grid;gap:8px;margin-top:12px}.portfolio-comment-form input,.portfolio-comment-form textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--bg);color:var(--ink)}.portfolio-comment-form textarea{min-height:70px;resize:vertical}.portfolio-comment-form button{justify-self:start;border:0;border-radius:999px;background:var(--brand);color:#fff;padding:9px 15px;font-weight:700}.portfolio-comment-form button:disabled{opacity:.6;cursor:wait}.portfolio-comment-status{font-size:12px;color:var(--brand)}
     .portfolio-photo-button{display:block;width:100%;padding:0;border:0;background:none;line-height:0}.portfolio-photo-button .portfolio-media{cursor:zoom-in;transition:filter .2s}.portfolio-photo-button:hover .portfolio-media{filter:brightness(.88)}
     .portfolio-lightbox{width:min(94vw,1100px);max-width:none;max-height:94vh;padding:54px 70px 24px;border:1px solid rgba(255,255,255,.2);border-radius:18px;background:#160d20;color:#fff;overflow:hidden}.portfolio-lightbox::backdrop{background:rgba(12,7,16,.88);backdrop-filter:blur(5px)}.portfolio-lightbox-image{display:block;max-width:100%;max-height:calc(94vh - 130px);margin:auto;object-fit:contain}.portfolio-lightbox-caption{text-align:center;margin:12px 0 0;color:#e8ddea;font-size:14px}.portfolio-lightbox-close,.portfolio-lightbox-nav{position:absolute;display:grid;place-items:center;border:1px solid rgba(255,255,255,.28);border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:25px;line-height:1}.portfolio-lightbox-close{top:12px;right:14px;width:42px;height:42px}.portfolio-lightbox-nav{top:50%;width:48px;height:48px;transform:translateY(-50%)}.portfolio-lightbox-nav:disabled{opacity:.35;cursor:default}.portfolio-lightbox-prev{left:12px}.portfolio-lightbox-next{right:12px}
+    .gallery-access{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-bottom:20px}.gallery-access-card{padding:20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}.gallery-access-card h3{margin:0 0 8px;font:700 20px var(--serif)}.gallery-access-card p{margin:0 0 12px;color:var(--muted);font-size:13px}.gallery-access-form{display:grid;gap:10px}.gallery-access-form input{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}.gallery-access-form button{justify-self:start}.gallery-access-status{margin:0!important;color:var(--brand)!important}.gallery-access-status.error{color:var(--danger)!important}.gallery-session-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--muted)}.portfolio-photo-button{position:relative;overflow:hidden}.portfolio-photo-button::after{content:attr(data-watermark);position:absolute;inset:auto 0 9px;padding:5px 8px;background:rgba(10,12,11,.58);color:#fff;text-align:center;font-size:10px;font-weight:700;letter-spacing:.04em;pointer-events:none}.portfolio-media,.portfolio-lightbox-image{-webkit-user-drag:none;-webkit-touch-callout:none;user-select:none}.portfolio-lightbox-watermark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-18deg);width:80%;color:rgba(255,255,255,.48);font-size:clamp(14px,2.4vw,25px);font-weight:700;text-align:center;pointer-events:none;text-shadow:0 1px 5px #000}.portfolio-video-load{width:100%;min-height:160px;border:1px dashed var(--line);border-radius:12px;background:var(--surface-alt);color:var(--brand);font-weight:700}
+    #galleryAccessForms[hidden],#gallerySession[hidden]{display:none}
     @media(max-width:520px){.portfolio-lightbox{width:100vw;max-width:none;max-height:100dvh;padding:62px 48px 20px;border-radius:0}.portfolio-lightbox-image{max-height:calc(100dvh - 130px)}.portfolio-lightbox-nav{width:40px;height:40px}.portfolio-lightbox-prev{left:5px}.portfolio-lightbox-next{right:5px}}
     .booking-layout{display:grid;grid-template-columns:.75fr 1.25fr;gap:32px;align-items:start}.booking-aside{border:1px solid var(--line);border-radius:24px;padding:30px;background:var(--surface);color:var(--ink);position:sticky;top:96px}.booking-aside h3{font:700 25px var(--serif);margin:0 0 12px}.booking-aside p{color:var(--muted)}.booking-aside li{margin:10px 0;color:var(--muted)}.booking-form{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:28px;box-shadow:var(--shadow);display:grid;grid-template-columns:1fr 1fr;gap:16px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}.field label{font-size:13px;font-weight:700}.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:11px 13px;min-height:46px}.field textarea{min-height:96px;resize:vertical}.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--brand-light);outline-offset:1px}.form-status{grid-column:1/-1;padding:12px 14px;border-radius:12px;background:var(--brand-bg);color:var(--brand);font-weight:600}.form-status.error{background:#fff0f0;color:var(--danger)}.submit-row{grid-column:1/-1;display:flex;align-items:center;gap:14px;flex-wrap:wrap}.submit-row button:disabled{opacity:.6;cursor:wait}.foot{text-align:center;padding:24px 0 40px;color:var(--muted);border-top:1px solid var(--line)}
     @media(prefers-color-scheme:dark){.form-status.error{background:#3a1c24;color:#ffb4b4}}
@@ -164,17 +166,46 @@
 
     <section class="wrap section" id="previousWork">
       <div class="section-title">
-        <h2>Our Previous Work</h2>
-        <p>See real makeup looks and function highlights from our team, and share a comment on a look you love.</p>
+        <h2>Private Previous Work</h2>
+        <p>For people who registered with our makeup team only. This access is only to view previous-work photos, not to book or order makeup.</p>
       </div>
-      <div class="portfolio-grid" id="portfolioList" aria-live="polite">
-        <p class="portfolio-empty">Loading previous work…</p>
+      <div class="gallery-access" id="galleryAccessForms">
+        <div class="gallery-access-card">
+          <h3>Request private access</h3>
+          <p>Only for previous makeup clients. Submit your name and phone number; our admin will call to verify your registration. This is not a makeup booking or order. Photos are watermarked, but screenshots cannot be fully blocked on phones.</p>
+          <form class="gallery-access-form" id="galleryRequestForm">
+            <input name="name" maxlength="120" autocomplete="name" placeholder="Your name" aria-label="Your name" required>
+            <input name="phone" type="tel" maxlength="20" autocomplete="tel" placeholder="Registered phone number" aria-label="Registered phone number" required>
+            <button class="button" type="submit">Request access</button>
+            <p class="gallery-access-status" id="galleryRequestStatus" role="status" hidden></p>
+          </form>
+        </div>
+        <div class="gallery-access-card">
+          <h3>Already approved?</h3>
+          <p>Enter the same phone number and the 8-digit PIN shared by our admin on the verification call.</p>
+          <form class="gallery-access-form" id="galleryPinForm">
+            <input name="phone" type="tel" maxlength="20" autocomplete="tel" placeholder="Registered phone number" aria-label="Registered phone number" required>
+            <input name="pin" type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" placeholder="8-digit access PIN" aria-label="8-digit access PIN" required>
+            <button class="button" type="submit">View previous work</button>
+            <p class="gallery-access-status" id="galleryPinStatus" role="status" hidden></p>
+          </form>
+        </div>
+      </div>
+      <div id="gallerySession" hidden>
+        <div class="gallery-session-bar">
+          <span id="gallerySessionNotice"></span>
+          <button class="button secondary" id="galleryLogout" type="button">End private session</button>
+        </div>
+        <div class="portfolio-grid" id="portfolioList" aria-live="polite">
+          <p class="portfolio-empty">Loading private previous work…</p>
+        </div>
       </div>
     </section>
     <dialog class="portfolio-lightbox" id="portfolioLightbox" aria-label="Previous work photo viewer">
       <button class="portfolio-lightbox-close" id="portfolioLightboxClose" type="button" aria-label="Close photo viewer">&times;</button>
       <button class="portfolio-lightbox-nav portfolio-lightbox-prev" id="portfolioPhotoPrevious" type="button" aria-label="Previous photo">&#8249;</button>
       <img class="portfolio-lightbox-image" id="portfolioLightboxImage" alt="">
+      <span class="portfolio-lightbox-watermark" id="portfolioLightboxWatermark"></span>
       <button class="portfolio-lightbox-nav portfolio-lightbox-next" id="portfolioPhotoNext" type="button" aria-label="Next photo">&#8250;</button>
       <p class="portfolio-lightbox-caption" id="portfolioLightboxCaption"></p>
     </dialog>
@@ -266,8 +297,17 @@
     const portfolioLightbox = document.getElementById("portfolioLightbox");
     const portfolioLightboxImage = document.getElementById("portfolioLightboxImage");
     const portfolioLightboxCaption = document.getElementById("portfolioLightboxCaption");
+    const portfolioLightboxWatermark = document.getElementById("portfolioLightboxWatermark");
     const portfolioPhotoPrevious = document.getElementById("portfolioPhotoPrevious");
     const portfolioPhotoNext = document.getElementById("portfolioPhotoNext");
+    const galleryAccessForms = document.getElementById("galleryAccessForms");
+    const gallerySession = document.getElementById("gallerySession");
+    const galleryRequestForm = document.getElementById("galleryRequestForm");
+    const galleryPinForm = document.getElementById("galleryPinForm");
+    const galleryRequestStatus = document.getElementById("galleryRequestStatus");
+    const galleryPinStatus = document.getElementById("galleryPinStatus");
+    const privateMediaObjectUrls = new Set();
+    let galleryWatermark = "Private viewing · Do not save or share";
     let portfolioEntries = [];
     let currentPortfolioMedia = [];
     let currentPortfolioPhotoIndex = 0;
@@ -309,7 +349,10 @@
       try {
         const response = await fetch(window.VMTrendsApi.request(`/api/makeup/portfolio/${form.dataset.portfolioComment}/comments`), {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${sessionStorage.getItem("makeup_gallery_token") || ""}`,
+          },
           body: JSON.stringify({
             name: formData.get("name"),
             comment: formData.get("comment")
@@ -325,28 +368,141 @@
       }
     });
 
-    async function loadPreviousWork() {
+    function setGalleryStatus(element, message, isError = false) {
+      element.hidden = false;
+      element.textContent = message;
+      element.classList.toggle("error", isError);
+    }
+
+    function releasePrivateMedia() {
+      for (const url of privateMediaObjectUrls) URL.revokeObjectURL(url);
+      privateMediaObjectUrls.clear();
+    }
+
+    async function fetchPrivateMedia(url) {
+      const token = sessionStorage.getItem("makeup_gallery_token");
+      const response = await fetch(window.VMTrendsApi.request(url), {
+        headers: { Authorization: `Bearer ${token || ""}` },
+        cache: "no-store",
+      });
+      if (response.status === 401) {
+        sessionStorage.removeItem("makeup_gallery_token");
+        sessionStorage.removeItem("makeup_gallery_watermark");
+        throw new Error("Your private session expired. Enter your PIN again.");
+      }
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(result?.message || "Unable to load private media. Please enter your PIN again.");
+      }
+      const objectUrl = URL.createObjectURL(await response.blob());
+      privateMediaObjectUrls.add(objectUrl);
+      return objectUrl;
+    }
+
+    galleryRequestForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      const button = galleryRequestForm.querySelector('button[type="submit"]');
+      button.disabled = true;
+      setGalleryStatus(galleryRequestStatus, "Sending your access request…");
+      const values = Object.fromEntries(new FormData(galleryRequestForm));
       try {
-        const response = await fetch(window.VMTrendsApi.request("/api/makeup/portfolio"));
+        const response = await fetch(window.VMTrendsApi.request("/api/makeup/gallery/requests"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(values),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "Unable to send your request.");
+        galleryRequestForm.reset();
+        setGalleryStatus(galleryRequestStatus, result.message);
+      } catch (error) {
+        setGalleryStatus(galleryRequestStatus, error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    galleryPinForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      const button = galleryPinForm.querySelector('button[type="submit"]');
+      button.disabled = true;
+      setGalleryStatus(galleryPinStatus, "Checking your access…");
+      const values = Object.fromEntries(new FormData(galleryPinForm));
+      try {
+        const response = await fetch(window.VMTrendsApi.request("/api/makeup/gallery/access"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(values),
+          cache: "no-store",
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "Unable to verify your PIN.");
+        sessionStorage.setItem("makeup_gallery_token", result.token);
+        galleryWatermark = result.watermark || galleryWatermark;
+        sessionStorage.setItem("makeup_gallery_watermark", galleryWatermark);
+        await loadPreviousWork();
+        if (!gallerySession.hidden) galleryPinForm.reset();
+      } catch (error) {
+        setGalleryStatus(galleryPinStatus, error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    async function loadPreviousWork() {
+      const token = sessionStorage.getItem("makeup_gallery_token");
+      if (!token) {
+        galleryAccessForms.hidden = false;
+        gallerySession.hidden = true;
+        portfolioList.innerHTML = "";
+        return;
+      }
+      galleryWatermark = sessionStorage.getItem("makeup_gallery_watermark") || galleryWatermark;
+
+      try {
+        const response = await fetch(window.VMTrendsApi.request("/api/makeup/portfolio"), {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+        if (response.status === 401) {
+          sessionStorage.removeItem("makeup_gallery_token");
+          sessionStorage.removeItem("makeup_gallery_watermark");
+          releasePrivateMedia();
+          galleryAccessForms.hidden = false;
+          gallerySession.hidden = true;
+          setGalleryStatus(galleryPinStatus, "Your private session expired. Enter your PIN again.", true);
+          return;
+        }
         if (!response.ok) throw new Error("Unable to load previous work right now.");
         const items = await response.json();
+        galleryAccessForms.hidden = true;
+        gallerySession.hidden = false;
+        document.getElementById("gallerySessionNotice").textContent =
+          `${galleryWatermark}. This access is for previous-work viewing only, not for makeup booking or ordering.`;
+        releasePrivateMedia();
+        for (const item of items) {
+          item.mediaItems = Array.isArray(item.mediaItems) && item.mediaItems.length
+            ? item.mediaItems
+            : [{ url: item.mediaUrl, type: item.mediaType }];
+          for (const media of item.mediaItems) {
+            if (media.type === "image") media.viewerUrl = await fetchPrivateMedia(media.url);
+          }
+          item.comments = Array.isArray(item.comments) ? item.comments : [];
+        }
         portfolioEntries = items;
         portfolioList.innerHTML = items.length
           ? items.map(item => {
-            const mediaItems = Array.isArray(item.mediaItems) && item.mediaItems.length
-              ? item.mediaItems
-              : [{ url: item.mediaUrl, type: item.mediaType }];
-            const photoCount = Math.max(1, Math.min(4, mediaItems.filter(media => media.type === "image").length));
+            const photoCount = Math.max(1, Math.min(4, item.mediaItems.filter(media => media.type === "image").length));
             let photoIndex = 0;
             return `
             <article class="portfolio-card">
               <div class="portfolio-gallery photo-count-${photoCount}">
-                ${mediaItems.map(media => {
+                ${item.mediaItems.map((media, mediaIndex) => {
                   if (media.type === "video") {
-                    return `<video class="portfolio-media" style="aspect-ratio:4/5" src="${esc(window.VMTrendsApi.asset(media.url))}" controls preload="metadata" playsinline aria-label="${esc(item.title)}"></video>`;
+                    return `<button class="portfolio-video-load" type="button" data-load-private-video="${item.id}" data-media-index="${mediaIndex}">Play private video</button>`;
                   }
                   const currentPhotoIndex = photoIndex++;
-                  return `<button class="portfolio-photo-button" type="button" data-portfolio-photo="${item.id}" data-photo-index="${currentPhotoIndex}" aria-label="View ${esc(item.title)} photo ${currentPhotoIndex + 1}"><img class="portfolio-media" style="aspect-ratio:4/5" src="${esc(window.VMTrendsApi.asset(media.url))}" alt="${esc(item.title)}${photoIndex > 1 ? ` photo ${currentPhotoIndex + 1}` : ""}" loading="lazy"></button>`;
+                  return `<button class="portfolio-photo-button" type="button" data-portfolio-photo="${item.id}" data-photo-index="${currentPhotoIndex}" data-watermark="${esc(galleryWatermark)}" aria-label="View ${esc(item.title)} photo ${currentPhotoIndex + 1}"><img class="portfolio-media" style="aspect-ratio:4/5" src="${esc(media.viewerUrl)}" alt="${esc(item.title)} photo ${currentPhotoIndex + 1}" loading="lazy"></button>`;
                 }).join("")}
               </div>
               <div class="portfolio-copy">
@@ -376,6 +532,13 @@
           }).join("")
           : '<p class="portfolio-empty">Our previous looks will appear here soon.</p>';
       } catch (error) {
+        if (!sessionStorage.getItem("makeup_gallery_token")) {
+          releasePrivateMedia();
+          galleryAccessForms.hidden = false;
+          gallerySession.hidden = true;
+          setGalleryStatus(galleryPinStatus, error.message, true);
+          return;
+        }
         portfolioList.innerHTML = `<p class="portfolio-empty">${esc(error.message)}</p>`;
       }
     }
@@ -386,12 +549,36 @@
       portfolioLightboxImage.alt = `${photo.title} photo ${currentPortfolioPhotoIndex + 1}`;
       portfolioLightboxCaption.textContent =
         `${photo.title} · Photo ${currentPortfolioPhotoIndex + 1} of ${currentPortfolioMedia.length}`;
+      portfolioLightboxWatermark.textContent = galleryWatermark;
       const canNavigate = currentPortfolioMedia.length > 1;
       portfolioPhotoPrevious.disabled = !canNavigate;
       portfolioPhotoNext.disabled = !canNavigate;
     }
 
     portfolioList.addEventListener("click", event => {
+      const videoButton = event.target.closest("[data-load-private-video]");
+      if (videoButton) {
+        const entry = portfolioEntries.find(item => item.id === Number(videoButton.dataset.loadPrivateVideo));
+        const media = entry?.mediaItems[Number(videoButton.dataset.mediaIndex)];
+        if (!media) return;
+        videoButton.disabled = true;
+        videoButton.textContent = "Loading private video…";
+        fetchPrivateMedia(media.url).then(url => {
+          const video = document.createElement("video");
+          video.className = "portfolio-media";
+          video.style.aspectRatio = "4/5";
+          video.controls = true;
+          video.preload = "metadata";
+          video.playsInline = true;
+          video.setAttribute("aria-label", entry.title);
+          video.src = url;
+          videoButton.replaceWith(video);
+        }).catch(error => {
+          videoButton.disabled = false;
+          videoButton.textContent = error.message;
+        });
+        return;
+      }
       const photoButton = event.target.closest("[data-portfolio-photo]");
       if (!photoButton) return;
       const entry = portfolioEntries.find(item => item.id === Number(photoButton.dataset.portfolioPhoto));
@@ -401,7 +588,7 @@
         : [{ url: entry.mediaUrl, type: entry.mediaType }];
       currentPortfolioMedia = mediaItems
         .filter(media => media.type === "image")
-        .map(media => ({ url: window.VMTrendsApi.asset(media.url), title: entry.title }));
+        .map(media => ({ url: media.viewerUrl, title: entry.title }));
       currentPortfolioPhotoIndex = Number(photoButton.dataset.photoIndex);
       if (!currentPortfolioMedia[currentPortfolioPhotoIndex]) return;
       renderPortfolioLightboxPhoto();
@@ -423,6 +610,32 @@
     });
     portfolioLightbox.addEventListener("close", () => {
       portfolioLightboxImage.removeAttribute("src");
+    });
+    document.addEventListener("contextmenu", event => {
+      if (event.target.closest(".portfolio-media,.portfolio-lightbox")) event.preventDefault();
+    });
+    document.addEventListener("dragstart", event => {
+      if (event.target.closest(".portfolio-media,.portfolio-lightbox")) event.preventDefault();
+    });
+    document.getElementById("galleryLogout").addEventListener("click", async () => {
+      const token = sessionStorage.getItem("makeup_gallery_token");
+      try {
+        const response = await fetch(window.VMTrendsApi.request("/api/makeup/gallery/session"), {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token || ""}` },
+        });
+        if (!response.ok) throw new Error("Could not revoke the server session; it will expire automatically.");
+      } catch (error) {
+        setGalleryStatus(galleryPinStatus, error.message, true);
+      } finally {
+        sessionStorage.removeItem("makeup_gallery_token");
+        sessionStorage.removeItem("makeup_gallery_watermark");
+        releasePrivateMedia();
+        portfolioEntries = [];
+        portfolioList.innerHTML = "";
+        gallerySession.hidden = true;
+        galleryAccessForms.hidden = false;
+      }
     });
     document.addEventListener("keydown", event => {
       if (!portfolioLightbox.open) return;

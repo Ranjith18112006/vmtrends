@@ -30,7 +30,6 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: "50mb" }));
 app.use("/images", express.static(EXTERNAL_IMAGES_DIR));
 app.use("/images", express.static(path.join(FRONTEND_PUBLIC_DIR, "images")));
-app.use("/uploads", express.static(path.join(FRONTEND_PUBLIC_DIR, "uploads")));
 
 const pool = createDatabasePool(process.env.DATABASE_URL);
 const ADMIN_USER = process.env.ADMIN_USER || "admin";
@@ -141,8 +140,27 @@ async function setupDatabase() {
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       CONSTRAINT makeup_portfolio_comments_fk FOREIGN KEY (portfolio_id) REFERENCES makeup_portfolio(id) ON DELETE CASCADE
     )`,
+    `CREATE TABLE IF NOT EXISTS makeup_gallery_requests (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      customer_name VARCHAR(120) NOT NULL,
+      phone VARCHAR(16) NOT NULL,
+      status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+      access_pin_hash VARCHAR(255),
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX makeup_gallery_requests_status_created (status, created_at)
+    )`,
+    `CREATE TABLE IF NOT EXISTS makeup_gallery_sessions (
+      token_hash CHAR(64) NOT NULL PRIMARY KEY,
+      request_id INT NOT NULL,
+      expires_at DATETIME NOT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT makeup_gallery_sessions_request_fk FOREIGN KEY (request_id) REFERENCES makeup_gallery_requests(id) ON DELETE CASCADE,
+      INDEX makeup_gallery_sessions_expiry (expires_at)
+    )`,
   ];
   for (const table of tables) await pool.query(table);
+  await migrateLegacyPortfolioMedia();
 
   if (ADMIN_RESET_TOKEN) {
     if (!/^[a-f0-9]{64}$/i.test(ADMIN_RESET_TOKEN)) {
@@ -456,6 +474,35 @@ async function needLogin(req, res, next) {
   }
 }
 
+async function needGalleryAccess(req, res, next) {
+  try {
+    const header = req.headers.authorization || "";
+    const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+    if (!/^[a-f0-9]{64}$/i.test(token)) {
+      return res.status(401).json({ message: "Register and enter your gallery PIN to view previous work" });
+    }
+
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const { rows } = await pool.query(`
+      SELECT s.request_id AS requestId
+      FROM makeup_gallery_sessions s
+      JOIN makeup_gallery_requests r ON r.id = s.request_id
+      WHERE s.token_hash = $1 AND s.expires_at > CURRENT_TIMESTAMP AND r.status = 'APPROVED'
+      LIMIT 1
+    `, [tokenHash]);
+    if (!rows.length) {
+      return res.status(401).json({ message: "Your gallery access has expired. Enter your PIN again." });
+    }
+    res.set("Cache-Control", "private, no-store, max-age=0");
+    req.galleryRequestId = rows[0].requestId;
+    req.galleryTokenHash = tokenHash;
+    next();
+  } catch (error) {
+    console.error("Gallery access authentication failed:", error);
+    res.status(503).json({ message: "Gallery access is temporarily unavailable. Please try again." });
+  }
+}
+
 app.get("/api/makeup/services", route(async (req, res) => {
   const { rows } = await pool.query(
     "SELECT id, name, description, image_url AS imageUrl FROM makeup_services WHERE active = TRUE ORDER BY id"
@@ -470,7 +517,10 @@ app.get("/api/admin/makeup/services", needLogin, route(async (req, res) => {
   res.json(rows);
 }));
 
-const PORTFOLIO_MEDIA_DIR = path.join(FRONTEND_PUBLIC_DIR, "uploads", "makeup");
+const LEGACY_PORTFOLIO_MEDIA_DIR = path.join(FRONTEND_PUBLIC_DIR, "uploads", "makeup");
+const PORTFOLIO_MEDIA_DIR = path.resolve(
+  process.env.PORTFOLIO_MEDIA_DIR || path.join(__dirname, "private_uploads", "makeup")
+);
 const PORTFOLIO_MEDIA_TYPES = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -481,6 +531,241 @@ const PORTFOLIO_MEDIA_TYPES = {
 };
 const MAX_PORTFOLIO_MEDIA_BYTES = 25 * 1024 * 1024;
 const PORTFOLIO_MEDIA_PATH_PATTERN = /^\/uploads\/makeup\/[a-f0-9-]+\.(?:jpg|png|webp|mp4|webm|mov)$/i;
+const galleryRateLimits = new Map();
+
+async function migrateLegacyPortfolioMedia() {
+  await fs.promises.mkdir(PORTFOLIO_MEDIA_DIR, { recursive: true });
+  let filenames;
+  try {
+    filenames = await fs.promises.readdir(LEGACY_PORTFOLIO_MEDIA_DIR);
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+
+  for (const filename of filenames) {
+    if (!/^[a-f0-9-]+\.(?:jpg|png|webp|mp4|webm|mov)$/i.test(filename)) continue;
+    const source = path.join(LEGACY_PORTFOLIO_MEDIA_DIR, filename);
+    const destination = path.join(PORTFOLIO_MEDIA_DIR, filename);
+    try {
+      await fs.promises.access(destination);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      await fs.promises.copyFile(source, destination, fs.constants.COPYFILE_EXCL);
+    }
+    await fs.promises.unlink(source);
+  }
+}
+
+function normalizeGalleryPhone(value) {
+  const phone = String(value || "").trim().replace(/[\s().-]/g, "");
+  if (!/^\+?\d{10,15}$/.test(phone)) return null;
+  return phone.replace(/^\+/, "");
+}
+
+function isGalleryRateLimited(key, limit, windowMs) {
+  const now = Date.now();
+  if (galleryRateLimits.size > 5000) {
+    for (const [storedKey, entry] of galleryRateLimits) {
+      if (now - entry.startedAt >= entry.windowMs * 2) galleryRateLimits.delete(storedKey);
+    }
+  }
+  const current = galleryRateLimits.get(key);
+  if (!current || now - current.startedAt >= windowMs) {
+    galleryRateLimits.set(key, { startedAt: now, count: 1, windowMs });
+    return false;
+  }
+  current.count += 1;
+  return current.count > limit;
+}
+
+function readStoredMediaItems(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value !== "string") return [];
+  try {
+    const parsed = JSON.parse(value);
+    if (!Array.isArray(parsed)) throw new Error("Expected an array");
+    return parsed;
+  } catch (error) {
+    throw new Error("Stored makeup portfolio media is invalid", { cause: error });
+  }
+}
+
+function portfolioMediaPath(mediaUrl) {
+  if (!PORTFOLIO_MEDIA_PATH_PATTERN.test(mediaUrl || "")) return null;
+  const filePath = path.resolve(PORTFOLIO_MEDIA_DIR, path.basename(mediaUrl));
+  const mediaRoot = path.resolve(PORTFOLIO_MEDIA_DIR) + path.sep;
+  return filePath.startsWith(mediaRoot) ? filePath : null;
+}
+
+async function servePortfolioMedia(req, res, isAdmin) {
+  const portfolioId = Number(req.params.id);
+  const mediaIndex = Number(req.params.index);
+  if (!Number.isSafeInteger(portfolioId) || portfolioId <= 0 ||
+      !Number.isSafeInteger(mediaIndex) || mediaIndex < 0) {
+    return res.status(404).end();
+  }
+
+  const { rows } = await pool.query(
+    "SELECT media_url AS mediaUrl, media_type AS mediaType, media_items AS mediaItems, active FROM makeup_portfolio WHERE id = $1",
+    [portfolioId]
+  );
+  if (!rows.length || (!isAdmin && !rows[0].active)) return res.status(404).end();
+
+  const mediaItems = readStoredMediaItems(rows[0].mediaItems);
+  if (!mediaItems.length && rows[0].mediaUrl && rows[0].mediaType) {
+    mediaItems.push({ url: rows[0].mediaUrl, type: rows[0].mediaType });
+  }
+  const media = mediaItems[mediaIndex];
+  const filePath = portfolioMediaPath(media?.url);
+  if (!filePath) return res.status(404).end();
+  try {
+    await fs.promises.access(filePath, fs.constants.R_OK);
+  } catch (error) {
+    if (error.code === "ENOENT") return res.status(404).end();
+    throw error;
+  }
+
+  res.set({
+    "Cache-Control": "private, no-store, max-age=0",
+    "Content-Disposition": "inline; filename=\"previous-work-media\"",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+  });
+  res.type(path.extname(filePath));
+  res.sendFile(filePath, error => {
+    if (!error || res.headersSent) return;
+    if (error.code === "ENOENT") return res.status(404).end();
+    console.error("Could not serve private makeup portfolio media:", error);
+    res.status(500).end();
+  });
+}
+
+app.post("/api/makeup/gallery/requests", route(async (req, res) => {
+  const ip = req.ip || req.socket.remoteAddress || "unknown";
+  if (isGalleryRateLimited(`request:${ip}`, 5, 60 * 60 * 1000)) {
+    return res.status(429).json({ message: "Too many requests. Please try again later." });
+  }
+  const name = String(req.body?.name || "").trim();
+  const phone = normalizeGalleryPhone(req.body?.phone);
+  if (!name || name.length > 120 || !phone) {
+    return res.status(400).json({ message: "Enter your name and a valid phone number" });
+  }
+
+  const { rows: pending } = await pool.query(
+    "SELECT id FROM makeup_gallery_requests WHERE phone = $1 AND status = 'PENDING' LIMIT 1",
+    [phone]
+  );
+  if (pending.length) {
+    return res.status(409).json({ message: "Your request is already waiting for an admin call" });
+  }
+  const { rows: approved } = await pool.query(
+    "SELECT id FROM makeup_gallery_requests WHERE phone = $1 AND status = 'APPROVED' LIMIT 1",
+    [phone]
+  );
+  if (approved.length) {
+    return res.status(409).json({ message: "This number is approved already. Enter the PIN shared by the admin." });
+  }
+
+  await pool.query(
+    "INSERT INTO makeup_gallery_requests (customer_name, phone) VALUES ($1, $2)",
+    [name, phone]
+  );
+  res.status(201).json({ message: "Request received. Our admin will call to verify your previous makeup registration." });
+}));
+
+app.post("/api/makeup/gallery/access", route(async (req, res) => {
+  const phone = normalizeGalleryPhone(req.body?.phone);
+  const pin = String(req.body?.pin || "").trim();
+  const ip = req.ip || req.socket.remoteAddress || "unknown";
+  if (!phone || !/^\d{8}$/.test(pin)) {
+    return res.status(400).json({ message: "Enter your registered phone number and 8-digit PIN" });
+  }
+  if (isGalleryRateLimited(`access:${ip}:${phone}`, 8, 15 * 60 * 1000)) {
+    return res.status(429).json({ message: "Too many attempts. Please wait 15 minutes before trying again." });
+  }
+
+  const { rows } = await pool.query(
+    "SELECT id, customer_name AS customerName, phone, access_pin_hash AS accessPinHash FROM makeup_gallery_requests WHERE phone = $1 AND status = 'APPROVED' ORDER BY updated_at DESC LIMIT 1",
+    [phone]
+  );
+  if (!rows.length || !rows[0].accessPinHash || !await bcrypt.compare(pin, rows[0].accessPinHash)) {
+    return res.status(401).json({ message: "Phone number or PIN is incorrect, or access has not been approved" });
+  }
+
+  const token = crypto.randomBytes(32).toString("hex");
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  await pool.query(
+    "DELETE FROM makeup_gallery_sessions WHERE expires_at <= CURRENT_TIMESTAMP"
+  );
+  await pool.query(
+    "INSERT INTO makeup_gallery_sessions (token_hash, request_id, expires_at) VALUES ($1, $2, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 12 HOUR))",
+    [tokenHash, rows[0].id]
+  );
+  res.set("Cache-Control", "no-store").json({
+    token,
+    watermark: `Private viewing · ${rows[0].customerName} · ••••${rows[0].phone.slice(-4)}`,
+  });
+}));
+
+app.delete("/api/makeup/gallery/session", needGalleryAccess, route(async (req, res) => {
+  await pool.query(
+    "DELETE FROM makeup_gallery_sessions WHERE token_hash = $1",
+    [req.galleryTokenHash]
+  );
+  res.status(204).end();
+}));
+
+app.get("/api/admin/makeup/gallery-requests", needLogin, route(async (_req, res) => {
+  const { rows } = await pool.query(`
+    SELECT id, customer_name AS customerName, phone, status, created_at AS createdAt
+    FROM makeup_gallery_requests
+    ORDER BY CASE WHEN status = 'PENDING' THEN 0 ELSE 1 END, created_at DESC
+    LIMIT 100
+  `);
+  res.json(rows);
+}));
+
+app.patch("/api/admin/makeup/gallery-requests/:id", needLogin, route(async (req, res) => {
+  const requestId = Number(req.params.id);
+  const action = String(req.body?.action || "");
+  if (!Number.isSafeInteger(requestId) || requestId <= 0 ||
+      !["approve", "reject", "revoke"].includes(action)) {
+    return res.status(400).json({ message: "Choose a valid gallery request action" });
+  }
+
+  const { rows } = await pool.query(
+    "SELECT id FROM makeup_gallery_requests WHERE id = $1",
+    [requestId]
+  );
+  if (!rows.length) return res.status(404).json({ message: "Gallery request not found" });
+
+  if (action === "approve") {
+    const pin = String(crypto.randomInt(10000000, 100000000));
+    const pinHash = await hashPassword(pin);
+    await pool.query("DELETE FROM makeup_gallery_sessions WHERE request_id = $1", [requestId]);
+    await pool.query(
+      "UPDATE makeup_gallery_requests SET status = 'APPROVED', access_pin_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
+      [pinHash, requestId]
+    );
+    return res.set("Cache-Control", "no-store").json({ status: "APPROVED", pin });
+  }
+
+  await pool.query("DELETE FROM makeup_gallery_sessions WHERE request_id = $1", [requestId]);
+  await pool.query(
+    "UPDATE makeup_gallery_requests SET status = 'REJECTED', access_pin_hash = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = $1",
+    [requestId]
+  );
+  res.json({ status: "REJECTED" });
+}));
+
+app.get("/api/makeup/portfolio/:id/media/:index", needGalleryAccess, route(async (req, res) => {
+  await servePortfolioMedia(req, res, false);
+}));
+
+app.get("/api/admin/makeup/portfolio/:id/media/:index", needLogin, route(async (req, res) => {
+  await servePortfolioMedia(req, res, true);
+}));
 
 function matchesMediaSignature(mediaType, bytes) {
   if (mediaType === "image/jpeg") {
@@ -501,7 +786,7 @@ function matchesMediaSignature(mediaType, bytes) {
   return false;
 }
 
-app.get("/api/makeup/portfolio", route(async (req, res) => {
+app.get("/api/makeup/portfolio", needGalleryAccess, route(async (req, res) => {
   const { rows } = await pool.query(`
     SELECT p.id, p.title, p.function_type AS functionType, p.event_date AS eventDate,
       p.details, p.media_url AS mediaUrl, p.media_type AS mediaType,
@@ -528,14 +813,25 @@ app.get("/api/makeup/portfolio", route(async (req, res) => {
         createdAt: comment.createdAt,
       });
     }
-    for (const row of rows) row.comments = commentsByPortfolio.get(row.id) || [];
+    for (const row of rows) {
+      const mediaItems = readStoredMediaItems(row.mediaItems);
+      if (!mediaItems.length && row.mediaUrl && row.mediaType) {
+        mediaItems.push({ url: row.mediaUrl, type: row.mediaType });
+      }
+      row.mediaItems = mediaItems.map((media, index) => ({
+        ...media,
+        url: `/api/makeup/portfolio/${row.id}/media/${index}`,
+      }));
+      row.mediaUrl = row.mediaItems[0]?.url || "";
+      row.comments = commentsByPortfolio.get(row.id) || [];
+    }
   } else {
     for (const row of rows) row.comments = [];
   }
   res.json(rows);
 }));
 
-app.post("/api/makeup/portfolio/:id/comments", route(async (req, res) => {
+app.post("/api/makeup/portfolio/:id/comments", needGalleryAccess, route(async (req, res) => {
   const portfolioId = Number(req.params.id);
   const name = String(req.body?.name || "").trim();
   const comment = String(req.body?.comment || "").trim();
@@ -567,6 +863,17 @@ app.get("/api/admin/makeup/portfolio", needLogin, route(async (req, res) => {
     FROM makeup_portfolio
     ORDER BY created_at DESC, id DESC
   `);
+  for (const row of rows) {
+    const mediaItems = readStoredMediaItems(row.mediaItems);
+    if (!mediaItems.length && row.mediaUrl && row.mediaType) {
+      mediaItems.push({ url: row.mediaUrl, type: row.mediaType });
+    }
+    row.mediaItems = mediaItems.map((media, index) => ({
+      ...media,
+      previewUrl: `/api/admin/makeup/portfolio/${row.id}/media/${index}`,
+    }));
+    row.previewUrl = `/api/admin/makeup/portfolio/${row.id}/media/0`;
+  }
   res.json(rows);
 }));
 
@@ -695,10 +1002,8 @@ async function removePortfolioMedia(mediaItems) {
   const urls = Array.isArray(mediaItems) ? mediaItems : [mediaItems];
   for (const media of urls) {
     const mediaUrl = typeof media === "string" ? media : media?.url;
-    if (!PORTFOLIO_MEDIA_PATH_PATTERN.test(mediaUrl || "")) continue;
-    const filePath = path.resolve(FRONTEND_PUBLIC_DIR, mediaUrl.slice(1));
-    const mediaRoot = path.resolve(PORTFOLIO_MEDIA_DIR) + path.sep;
-    if (!filePath.startsWith(mediaRoot)) continue;
+    const filePath = portfolioMediaPath(mediaUrl);
+    if (!filePath) continue;
     try {
       await fs.promises.unlink(filePath);
     } catch (error) {

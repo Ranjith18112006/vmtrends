@@ -3,3 +3,5 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
+/backend/private_uploads/
+/frontend/public/uploads/makeup/
