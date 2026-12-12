@@ -1083,7 +1083,7 @@ function openProductDialog(id) {
           <button class="btn" id="addToCartBtn" style="flex:1">Add to Cart</button>
           <a class="btn wa" id="directOrderBtn" style="flex:1" target="_blank" rel="noopener" href="#">Order Now</a>
         </div>
-        <small id="dlgHint" style="color:var(--muted);font-weight:500">Pick a size above to continue.</small>
+        <small id="dlgHint" role="status" aria-live="polite" style="color:var(--muted);font-weight:500">Pick a size above to continue.</small>
       `}
     </div>
   `;
@@ -1094,6 +1094,7 @@ function openProductDialog(id) {
       [...$("#dlgSizes").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.size === s));
       $("#directOrderBtn").href = waUrl(`Hi VMTrends, I would like to order:\n• Product: ${curProduct.name}\n• Size: ${curSize}\nPlease confirm the price and availability.`);
       $("#dlgHint").textContent = `Selected size: ${curSize}. Ready to order!`;
+      $("#dlgHint").style.color = "var(--muted)";
     };
 
     $("#dlgSizes").onclick = e => {
@@ -1122,8 +1123,10 @@ function openProductDialog(id) {
     $("#directOrderBtn").onclick = e => {
       if (!curSize) {
         e.preventDefault();
-        $("#dlgHint").textContent = "Please select a size first!";
+        $("#dlgHint").textContent = "Please choose your size above before continuing.";
         $("#dlgHint").style.color = "var(--danger)";
+        $("#dlgSizes").scrollIntoView({ behavior: "smooth", block: "center" });
+        $("#dlgSizes").querySelector(".size-btn").focus({ preventScroll: true });
       }
     };
   }
