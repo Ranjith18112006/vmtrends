@@ -140,6 +140,12 @@ async function setupDatabase() {
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
       CONSTRAINT makeup_portfolio_comments_fk FOREIGN KEY (portfolio_id) REFERENCES makeup_portfolio(id) ON DELETE CASCADE
     )`,
+    `CREATE TABLE IF NOT EXISTS makeup_portfolio_media_files (
+      filename VARCHAR(64) NOT NULL PRIMARY KEY,
+      mime_type VARCHAR(32) NOT NULL,
+      content LONGBLOB NOT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`,
     `CREATE TABLE IF NOT EXISTS makeup_gallery_phone_sessions (
       token_hash CHAR(64) NOT NULL PRIMARY KEY,
       phone VARCHAR(16) NOT NULL,
@@ -149,7 +155,7 @@ async function setupDatabase() {
     )`,
   ];
   for (const table of tables) await pool.query(table);
-  await migrateLegacyPortfolioMedia();
+  await importLegacyPortfolioMediaFiles();
 
   if (ADMIN_RESET_TOKEN) {
     if (!/^[a-f0-9]{64}$/i.test(ADMIN_RESET_TOKEN)) {
@@ -504,10 +510,11 @@ app.get("/api/admin/makeup/services", needLogin, route(async (req, res) => {
   res.json(rows);
 }));
 
-const LEGACY_PORTFOLIO_MEDIA_DIR = path.join(FRONTEND_PUBLIC_DIR, "uploads", "makeup");
-const PORTFOLIO_MEDIA_DIR = path.resolve(
-  process.env.PORTFOLIO_MEDIA_DIR || path.join(__dirname, "private_uploads", "makeup")
-);
+const LEGACY_PORTFOLIO_MEDIA_DIRS = [...new Set([
+  path.join(FRONTEND_PUBLIC_DIR, "uploads", "makeup"),
+  path.join(__dirname, "private_uploads", "makeup"),
+  process.env.PORTFOLIO_MEDIA_DIR,
+].filter(Boolean).map(directory => path.resolve(directory)))];
 const PORTFOLIO_MEDIA_TYPES = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -516,31 +523,37 @@ const PORTFOLIO_MEDIA_TYPES = {
   "video/webm": "webm",
   "video/quicktime": "mov",
 };
+const PORTFOLIO_MEDIA_MIME_TYPES = Object.fromEntries(
+  Object.entries(PORTFOLIO_MEDIA_TYPES).map(([mimeType, extension]) => [extension, mimeType])
+);
 const MAX_PORTFOLIO_MEDIA_BYTES = 25 * 1024 * 1024;
 const PORTFOLIO_MEDIA_PATH_PATTERN = /^\/uploads\/makeup\/[a-f0-9-]+\.(?:jpg|png|webp|mp4|webm|mov)$/i;
 const galleryRateLimits = new Map();
 
-async function migrateLegacyPortfolioMedia() {
-  await fs.promises.mkdir(PORTFOLIO_MEDIA_DIR, { recursive: true });
-  let filenames;
-  try {
-    filenames = await fs.promises.readdir(LEGACY_PORTFOLIO_MEDIA_DIR);
-  } catch (error) {
-    if (error.code === "ENOENT") return;
-    throw error;
-  }
-
-  for (const filename of filenames) {
-    if (!/^[a-f0-9-]+\.(?:jpg|png|webp|mp4|webm|mov)$/i.test(filename)) continue;
-    const source = path.join(LEGACY_PORTFOLIO_MEDIA_DIR, filename);
-    const destination = path.join(PORTFOLIO_MEDIA_DIR, filename);
+async function importLegacyPortfolioMediaFiles() {
+  for (const directory of LEGACY_PORTFOLIO_MEDIA_DIRS) {
+    let filenames;
     try {
-      await fs.promises.access(destination);
+      filenames = await fs.promises.readdir(directory);
     } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-      await fs.promises.copyFile(source, destination, fs.constants.COPYFILE_EXCL);
+      if (error.code === "ENOENT") continue;
+      throw error;
     }
-    await fs.promises.unlink(source);
+
+    for (const filename of filenames) {
+      if (!/^[a-f0-9-]+\.(?:jpg|png|webp|mp4|webm|mov)$/i.test(filename)) continue;
+      const extension = path.extname(filename).slice(1).toLowerCase();
+      const mimeType = PORTFOLIO_MEDIA_MIME_TYPES[extension];
+      const bytes = await fs.promises.readFile(path.join(directory, filename));
+      if (bytes.length > MAX_PORTFOLIO_MEDIA_BYTES || !matchesMediaSignature(mimeType, bytes)) {
+        console.warn("Skipping invalid legacy makeup media file:", filename);
+        continue;
+      }
+      await pool.query(
+        "INSERT IGNORE INTO makeup_portfolio_media_files (filename, mime_type, content) VALUES ($1, $2, $3)",
+        [filename, mimeType, bytes]
+      );
+    }
   }
 }
 
@@ -580,11 +593,9 @@ function readStoredMediaItems(value) {
   }
 }
 
-function portfolioMediaPath(mediaUrl) {
+function portfolioMediaFilename(mediaUrl) {
   if (!PORTFOLIO_MEDIA_PATH_PATTERN.test(mediaUrl || "")) return null;
-  const filePath = path.resolve(PORTFOLIO_MEDIA_DIR, path.basename(mediaUrl));
-  const mediaRoot = path.resolve(PORTFOLIO_MEDIA_DIR) + path.sep;
-  return filePath.startsWith(mediaRoot) ? filePath : null;
+  return path.basename(mediaUrl);
 }
 
 async function servePortfolioMedia(req, res, isAdmin) {
@@ -606,14 +617,13 @@ async function servePortfolioMedia(req, res, isAdmin) {
     mediaItems.push({ url: rows[0].mediaUrl, type: rows[0].mediaType });
   }
   const media = mediaItems[mediaIndex];
-  const filePath = portfolioMediaPath(media?.url);
-  if (!filePath) return res.status(404).end();
-  try {
-    await fs.promises.access(filePath, fs.constants.R_OK);
-  } catch (error) {
-    if (error.code === "ENOENT") return res.status(404).end();
-    throw error;
-  }
+  const filename = portfolioMediaFilename(media?.url);
+  if (!filename) return res.status(404).end();
+  const { rows: fileRows } = await pool.query(
+    "SELECT mime_type AS mimeType, content FROM makeup_portfolio_media_files WHERE filename = $1",
+    [filename]
+  );
+  if (!fileRows.length) return res.status(404).end();
 
   res.set({
     "Cache-Control": "private, no-store, max-age=0",
@@ -621,13 +631,8 @@ async function servePortfolioMedia(req, res, isAdmin) {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
   });
-  res.type(path.extname(filePath));
-  res.sendFile(filePath, error => {
-    if (!error || res.headersSent) return;
-    if (error.code === "ENOENT") return res.status(404).end();
-    console.error("Could not serve private makeup portfolio media:", error);
-    res.status(500).end();
-  });
+  res.type(fileRows[0].mimeType);
+  res.send(fileRows[0].content);
 }
 
 app.post("/api/makeup/gallery/access", route(async (req, res) => {
@@ -855,9 +860,11 @@ app.post("/api/admin/makeup/portfolio/upload", needLogin, route(async (req, res)
   const media = readPortfolioMediaData(req.body?.data);
   if (media.error) return res.status(media.status).json({ message: media.error });
 
-  await fs.promises.mkdir(PORTFOLIO_MEDIA_DIR, { recursive: true });
   const filename = `${crypto.randomUUID()}.${PORTFOLIO_MEDIA_TYPES[media.mediaType]}`;
-  await fs.promises.writeFile(path.join(PORTFOLIO_MEDIA_DIR, filename), media.bytes, { flag: "wx" });
+  await pool.query(
+    "INSERT INTO makeup_portfolio_media_files (filename, mime_type, content) VALUES ($1, $2, $3)",
+    [filename, media.mediaType, media.bytes]
+  );
   res.status(201).json({
     mediaUrl: `/uploads/makeup/${filename}`,
     mediaType: media.mediaType.startsWith("video/") ? "video" : "image",
@@ -876,14 +883,11 @@ app.post("/api/admin/makeup/portfolio/restore-media", needLogin, route(async (re
     return res.status(400).json({ message: "The saved filename does not match the file type" });
   }
 
-  await fs.promises.mkdir(PORTFOLIO_MEDIA_DIR, { recursive: true });
-  try {
-    await fs.promises.writeFile(path.join(PORTFOLIO_MEDIA_DIR, filename), media.bytes, { flag: "wx" });
-  } catch (error) {
-    if (error.code === "EEXIST") return res.json({ restored: false });
-    throw error;
-  }
-  res.status(201).json({ restored: true });
+  const result = await pool.query(
+    "INSERT IGNORE INTO makeup_portfolio_media_files (filename, mime_type, content) VALUES ($1, $2, $3)",
+    [filename, media.mediaType, media.bytes]
+  );
+  res.status(result.rowCount ? 201 : 200).json({ restored: Boolean(result.rowCount) });
 }));
 
 function readPortfolioItem(body) {
@@ -942,13 +946,9 @@ async function removePortfolioMedia(mediaItems) {
   const urls = Array.isArray(mediaItems) ? mediaItems : [mediaItems];
   for (const media of urls) {
     const mediaUrl = typeof media === "string" ? media : media?.url;
-    const filePath = portfolioMediaPath(mediaUrl);
-    if (!filePath) continue;
-    try {
-      await fs.promises.unlink(filePath);
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-    }
+    const filename = portfolioMediaFilename(mediaUrl);
+    if (!filename) continue;
+    await pool.query("DELETE FROM makeup_portfolio_media_files WHERE filename = $1", [filename]);
   }
 }
 
@@ -971,7 +971,7 @@ app.put("/api/admin/makeup/portfolio/:id", needLogin, route(async (req, res) => 
   const item = readPortfolioItem(req.body || {});
   if (item.error) return res.status(400).json({ message: item.error });
   const { rows: previousRows } = await pool.query(
-    "SELECT media_items AS mediaItems FROM makeup_portfolio WHERE id = $1",
+    "SELECT media_url AS mediaUrl, media_type AS mediaType, media_items AS mediaItems FROM makeup_portfolio WHERE id = $1",
     [req.params.id]
   );
   if (!previousRows.length) return res.status(404).json({ message: "Previous work entry not found" });
@@ -988,19 +988,27 @@ app.put("/api/admin/makeup/portfolio/:id", needLogin, route(async (req, res) => 
   `, [req.params.id]);
   if (!rows.length) return res.status(404).json({ message: "Previous work entry not found" });
   const retainedUrls = new Set(item.mediaItems.map(media => media.url));
-  const removedItems = (previousRows[0].mediaItems || []).filter(media => !retainedUrls.has(media.url));
+  const previousMediaItems = readStoredMediaItems(previousRows[0].mediaItems);
+  if (!previousMediaItems.length && previousRows[0].mediaUrl && previousRows[0].mediaType) {
+    previousMediaItems.push({ url: previousRows[0].mediaUrl, type: previousRows[0].mediaType });
+  }
+  const removedItems = previousMediaItems.filter(media => !retainedUrls.has(media.url));
   await removePortfolioMedia(removedItems);
   res.json(rows[0]);
 }));
 
 app.delete("/api/admin/makeup/portfolio/:id", needLogin, route(async (req, res) => {
   const { rows } = await pool.query(
-    "SELECT media_items AS mediaItems FROM makeup_portfolio WHERE id = $1",
+    "SELECT media_url AS mediaUrl, media_type AS mediaType, media_items AS mediaItems FROM makeup_portfolio WHERE id = $1",
     [req.params.id]
   );
   if (!rows.length) return res.status(404).json({ message: "Previous work entry not found" });
   await pool.query("DELETE FROM makeup_portfolio WHERE id = $1", [req.params.id]);
-  await removePortfolioMedia(rows[0].mediaItems || []);
+  const mediaItems = readStoredMediaItems(rows[0].mediaItems);
+  if (!mediaItems.length && rows[0].mediaUrl && rows[0].mediaType) {
+    mediaItems.push({ url: rows[0].mediaUrl, type: rows[0].mediaType });
+  }
+  await removePortfolioMedia(mediaItems);
   res.status(204).end();
 }));
 

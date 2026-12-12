@@ -768,7 +768,7 @@
             <input id="portfolioVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime">
           </label>
           <small style="color:var(--muted)">Photos are arranged by filename (1, 2, 10). JPG, PNG, WebP, MP4, WebM, or MOV; maximum 25 MB per file.</small>
-          <small style="color:var(--muted)">On Render, use a persistent disk for private photos and set PORTFOLIO_MEDIA_DIR to its mount path.</small>
+          <small style="color:var(--muted)">Private photos and videos are saved in the existing TiDB database. No Render disk upgrade is needed.</small>
           <div id="portfolioMediaPreview" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:12px"></div>
           <label style="display:flex;align-items:center;gap:8px">
             <input id="portfolioActive" type="checkbox" checked style="width:auto">
@@ -783,7 +783,7 @@
           <div class="panel-head">
             <h3>Restore saved private photos</h3>
           </div>
-          <p style="color:var(--muted)">After setting up a persistent disk and PORTFOLIO_MEDIA_DIR, choose the saved makeup photo folder once. Original filenames restore links for existing gallery entries.</p>
+          <p style="color:var(--muted)">Choose the saved makeup photo folder once. Original filenames restore links for existing gallery entries, and the files are stored in TiDB. No Render disk is required.</p>
           <input id="portfolioRestoreFiles" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" webkitdirectory directory multiple>
           <button type="button" class="btn-secondary btn-sm" id="restorePortfolioMedia" style="margin-top:10px">Restore saved photos</button>
           <p id="portfolioRestoreStatus" role="status" style="color:var(--muted)"></p>
