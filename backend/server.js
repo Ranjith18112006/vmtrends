@@ -146,13 +146,6 @@ async function setupDatabase() {
       content LONGBLOB NOT NULL,
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`,
-    `CREATE TABLE IF NOT EXISTS makeup_gallery_phone_sessions (
-      token_hash CHAR(64) NOT NULL PRIMARY KEY,
-      phone VARCHAR(16) NOT NULL,
-      expires_at DATETIME NOT NULL,
-      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      INDEX makeup_gallery_phone_sessions_expiry (expires_at)
-    )`,
   ];
   for (const table of tables) await pool.query(table);
   await importLegacyPortfolioMediaFiles();
@@ -469,33 +462,6 @@ async function needLogin(req, res, next) {
   }
 }
 
-async function needGalleryAccess(req, res, next) {
-  try {
-    const header = req.headers.authorization || "";
-    const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-    if (!/^[a-f0-9]{64}$/i.test(token)) {
-      return res.status(401).json({ message: "Enter your phone number to view previous work" });
-    }
-
-    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
-    const { rows } = await pool.query(`
-      SELECT s.phone
-      FROM makeup_gallery_phone_sessions s
-      WHERE s.token_hash = $1 AND s.expires_at > CURRENT_TIMESTAMP
-      LIMIT 1
-    `, [tokenHash]);
-    if (!rows.length) {
-      return res.status(401).json({ message: "Your gallery session expired. Enter your phone number again." });
-    }
-    res.set("Cache-Control", "private, no-store, max-age=0");
-    req.galleryTokenHash = tokenHash;
-    next();
-  } catch (error) {
-    console.error("Gallery access authentication failed:", error);
-    res.status(503).json({ message: "Gallery access is temporarily unavailable. Please try again." });
-  }
-}
-
 app.get("/api/makeup/services", route(async (req, res) => {
   const { rows } = await pool.query(
     "SELECT id, name, description, image_url AS imageUrl FROM makeup_services WHERE active = TRUE ORDER BY id"
@@ -528,8 +494,6 @@ const PORTFOLIO_MEDIA_MIME_TYPES = Object.fromEntries(
 );
 const MAX_PORTFOLIO_MEDIA_BYTES = 25 * 1024 * 1024;
 const PORTFOLIO_MEDIA_PATH_PATTERN = /^\/uploads\/makeup\/[a-f0-9-]+\.(?:jpg|png|webp|mp4|webm|mov)$/i;
-const galleryRateLimits = new Map();
-
 async function importLegacyPortfolioMediaFiles() {
   for (const directory of LEGACY_PORTFOLIO_MEDIA_DIRS) {
     let filenames;
@@ -555,30 +519,6 @@ async function importLegacyPortfolioMediaFiles() {
       );
     }
   }
-}
-
-function normalizeGalleryPhone(value) {
-  const phone = String(value || "").trim();
-  if (!/^\+?[\d\s().-]+$/.test(phone)) return null;
-  const digits = phone.replace(/\D/g, "");
-  if (digits.length < 10 || digits.length > 15) return null;
-  return digits.slice(-10);
-}
-
-function isGalleryRateLimited(key, limit, windowMs) {
-  const now = Date.now();
-  if (galleryRateLimits.size > 5000) {
-    for (const [storedKey, entry] of galleryRateLimits) {
-      if (now - entry.startedAt >= entry.windowMs * 2) galleryRateLimits.delete(storedKey);
-    }
-  }
-  const current = galleryRateLimits.get(key);
-  if (!current || now - current.startedAt >= windowMs) {
-    galleryRateLimits.set(key, { startedAt: now, count: 1, windowMs });
-    return false;
-  }
-  current.count += 1;
-  return current.count > limit;
 }
 
 function readStoredMediaItems(value) {
@@ -626,7 +566,7 @@ async function servePortfolioMedia(req, res, isAdmin) {
   if (!fileRows.length) return res.status(404).end();
 
   res.set({
-    "Cache-Control": "private, no-store, max-age=0",
+    "Cache-Control": "no-store",
     "Content-Disposition": "inline; filename=\"previous-work-media\"",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -635,41 +575,7 @@ async function servePortfolioMedia(req, res, isAdmin) {
   res.send(fileRows[0].content);
 }
 
-app.post("/api/makeup/gallery/access", route(async (req, res) => {
-  const phone = normalizeGalleryPhone(req.body?.phone);
-  const ip = req.ip || req.socket.remoteAddress || "unknown";
-  if (!phone) {
-    return res.status(400).json({ message: "Enter a valid phone number to view previous work" });
-  }
-  if (isGalleryRateLimited(`gallery-access-ip:${ip}`, 30, 60 * 60 * 1000) ||
-      isGalleryRateLimited(`gallery-access-phone:${phone}`, 10, 15 * 60 * 1000)) {
-    return res.status(429).json({ message: "Too many attempts. Please wait a little before trying again." });
-  }
-
-  const token = crypto.randomBytes(32).toString("hex");
-  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
-  await pool.query(
-    "DELETE FROM makeup_gallery_phone_sessions WHERE expires_at <= CURRENT_TIMESTAMP"
-  );
-  await pool.query(
-    "INSERT INTO makeup_gallery_phone_sessions (token_hash, phone, expires_at) VALUES ($1, $2, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 12 HOUR))",
-    [tokenHash, phone]
-  );
-  res.set("Cache-Control", "no-store").json({
-    token,
-    watermark: `Previous work · ••••${phone.slice(-4)}`,
-  });
-}));
-
-app.delete("/api/makeup/gallery/session", needGalleryAccess, route(async (req, res) => {
-  await pool.query(
-    "DELETE FROM makeup_gallery_phone_sessions WHERE token_hash = $1",
-    [req.galleryTokenHash]
-  );
-  res.status(204).end();
-}));
-
-app.get("/api/makeup/portfolio/:id/media/:index", needGalleryAccess, route(async (req, res) => {
+app.get("/api/makeup/portfolio/:id/media/:index", route(async (req, res) => {
   await servePortfolioMedia(req, res, false);
 }));
 
@@ -714,7 +620,7 @@ function readPortfolioMediaData(data) {
   return { mediaType, bytes };
 }
 
-app.get("/api/makeup/portfolio", needGalleryAccess, route(async (req, res) => {
+app.get("/api/makeup/portfolio", route(async (req, res) => {
   const { rows } = await pool.query(`
     SELECT p.id, p.title, p.function_type AS functionType, p.event_date AS eventDate,
       p.details, p.media_url AS mediaUrl, p.media_type AS mediaType,
@@ -759,7 +665,7 @@ app.get("/api/makeup/portfolio", needGalleryAccess, route(async (req, res) => {
   res.json(rows);
 }));
 
-app.post("/api/makeup/portfolio/:id/comments", needGalleryAccess, route(async (req, res) => {
+app.post("/api/makeup/portfolio/:id/comments", needLogin, route(async (req, res) => {
   const portfolioId = Number(req.params.id);
   const name = String(req.body?.name || "").trim();
   const comment = String(req.body?.comment || "").trim();

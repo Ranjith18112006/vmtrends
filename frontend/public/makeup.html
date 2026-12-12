@@ -167,30 +167,13 @@
     <section class="wrap section" id="previousWork">
       <div class="section-title">
         <h2>Previous Makeup Work</h2>
-        <p>See our previous work before deciding to book. Enter a phone number to view the gallery; you don't need an earlier makeup booking.</p>
+        <p>Browse our public previous makeup looks, then use the booking form below to request your appointment. Photos may be saved or screenshotted by viewers.</p>
       </div>
-      <div class="gallery-access" id="galleryAccessForms">
-        <div class="gallery-access-card">
-          <h3>View previous work</h3>
-          <p>Enter a valid phone number to view. No previous booking, phone verification, PIN, or approval is needed. Photos are watermarked, but screenshots cannot be fully blocked on phones.</p>
-          <form class="gallery-access-form" id="galleryAccessForm">
-            <input name="phone" type="tel" maxlength="20" autocomplete="tel" placeholder="Your phone number" aria-label="Phone number to view previous work" required>
-            <button class="button" type="submit">View previous work</button>
-            <p class="gallery-access-status" id="galleryAccessStatus" role="status" hidden></p>
-          </form>
-        </div>
+      <div class="portfolio-grid" id="portfolioList" aria-live="polite">
+        <p class="portfolio-empty">Loading previous work…</p>
       </div>
-      <div id="gallerySession" hidden>
-        <div class="gallery-session-bar">
-          <span id="gallerySessionNotice"></span>
-          <button class="button secondary" id="galleryLogout" type="button">End viewing session</button>
-        </div>
-        <div class="portfolio-grid" id="portfolioList" aria-live="polite">
-          <p class="portfolio-empty">Loading previous work…</p>
-        </div>
-        <div style="display:flex;justify-content:center;margin-top:18px">
-          <a class="button" href="#book">Book makeup for my function</a>
-        </div>
+      <div style="display:flex;justify-content:center;margin-top:18px">
+        <a class="button" href="#book">Book makeup for my function</a>
       </div>
     </section>
     <dialog class="portfolio-lightbox" id="portfolioLightbox" aria-label="Previous work photo viewer">
@@ -292,12 +275,8 @@
     const portfolioLightboxWatermark = document.getElementById("portfolioLightboxWatermark");
     const portfolioPhotoPrevious = document.getElementById("portfolioPhotoPrevious");
     const portfolioPhotoNext = document.getElementById("portfolioPhotoNext");
-    const galleryAccessForms = document.getElementById("galleryAccessForms");
-    const gallerySession = document.getElementById("gallerySession");
-    const galleryAccessForm = document.getElementById("galleryAccessForm");
-    const galleryAccessStatus = document.getElementById("galleryAccessStatus");
-    const privateMediaObjectUrls = new Set();
-    let galleryWatermark = "Previous work · Do not save or share";
+    const portfolioMediaObjectUrls = new Set();
+    const galleryWatermark = "VMTrends Beauty · Do not save or share";
     let portfolioEntries = [];
     let currentPortfolioMedia = [];
     let currentPortfolioPhotoIndex = 0;
@@ -327,59 +306,15 @@
       }
     }
 
-    portfolioList.addEventListener("submit", async event => {
-      const form = event.target.closest("[data-portfolio-comment]");
-      if (!form) return;
-      event.preventDefault();
-      const button = form.querySelector('button[type="submit"]');
-      const status = form.querySelector('[role="status"]');
-      button.disabled = true;
-      status.textContent = "Posting comment…";
-      const formData = new FormData(form);
-      try {
-        const response = await fetch(window.VMTrendsApi.request(`/api/makeup/portfolio/${form.dataset.portfolioComment}/comments`), {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${sessionStorage.getItem("makeup_gallery_token") || ""}`,
-          },
-          body: JSON.stringify({
-            name: formData.get("name"),
-            comment: formData.get("comment")
-          })
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.message || "Unable to post your comment.");
-        await loadPreviousWork();
-      } catch (error) {
-        status.textContent = error.message;
-      } finally {
-        button.disabled = false;
-      }
-    });
-
-    function setGalleryStatus(element, message, isError = false) {
-      element.hidden = false;
-      element.textContent = message;
-      element.classList.toggle("error", isError);
+    function releasePortfolioMedia() {
+      for (const url of portfolioMediaObjectUrls) URL.revokeObjectURL(url);
+      portfolioMediaObjectUrls.clear();
     }
 
-    function releasePrivateMedia() {
-      for (const url of privateMediaObjectUrls) URL.revokeObjectURL(url);
-      privateMediaObjectUrls.clear();
-    }
-
-    async function fetchPrivateMedia(url) {
-      const token = sessionStorage.getItem("makeup_gallery_token");
+    async function fetchPortfolioMedia(url) {
       const response = await fetch(window.VMTrendsApi.request(url), {
-        headers: { Authorization: `Bearer ${token || ""}` },
         cache: "no-store",
       });
-      if (response.status === 401) {
-        sessionStorage.removeItem("makeup_gallery_token");
-        sessionStorage.removeItem("makeup_gallery_watermark");
-        throw new Error("Your gallery session expired. Enter your phone number again.");
-      }
       if (!response.ok) {
         if (response.status === 404) {
           throw new Error("This photo is missing from the server. Please contact us so we can restore it.");
@@ -387,74 +322,24 @@
         throw new Error("Unable to load this photo right now. Please try again later.");
       }
       const objectUrl = URL.createObjectURL(await response.blob());
-      privateMediaObjectUrls.add(objectUrl);
+      portfolioMediaObjectUrls.add(objectUrl);
       return objectUrl;
     }
 
-    galleryAccessForm.addEventListener("submit", async event => {
-      event.preventDefault();
-      const button = galleryAccessForm.querySelector('button[type="submit"]');
-      button.disabled = true;
-      setGalleryStatus(galleryAccessStatus, "Starting your viewing session…");
-      const values = Object.fromEntries(new FormData(galleryAccessForm));
-      try {
-        const response = await fetch(window.VMTrendsApi.request("/api/makeup/gallery/access"), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(values),
-          cache: "no-store",
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.message || "Unable to verify your phone number.");
-        sessionStorage.setItem("makeup_gallery_token", result.token);
-        galleryWatermark = result.watermark || galleryWatermark;
-        sessionStorage.setItem("makeup_gallery_watermark", galleryWatermark);
-        await loadPreviousWork();
-        if (!gallerySession.hidden) galleryAccessForm.reset();
-      } catch (error) {
-        setGalleryStatus(galleryAccessStatus, error.message, true);
-      } finally {
-        button.disabled = false;
-      }
-    });
-
     async function loadPreviousWork() {
-      const token = sessionStorage.getItem("makeup_gallery_token");
-      if (!token) {
-        galleryAccessForms.hidden = false;
-        gallerySession.hidden = true;
-        portfolioList.innerHTML = "";
-        return;
-      }
-      galleryWatermark = sessionStorage.getItem("makeup_gallery_watermark") || galleryWatermark;
-
       try {
         const response = await fetch(window.VMTrendsApi.request("/api/makeup/portfolio"), {
-          headers: { Authorization: `Bearer ${token}` },
           cache: "no-store",
         });
-        if (response.status === 401) {
-          sessionStorage.removeItem("makeup_gallery_token");
-          sessionStorage.removeItem("makeup_gallery_watermark");
-          releasePrivateMedia();
-          galleryAccessForms.hidden = false;
-          gallerySession.hidden = true;
-          setGalleryStatus(galleryAccessStatus, "Your viewing session expired. Enter your phone number again.", true);
-          return;
-        }
         if (!response.ok) throw new Error("Unable to load previous work right now.");
         const items = await response.json();
-        galleryAccessForms.hidden = true;
-        gallerySession.hidden = false;
-        document.getElementById("gallerySessionNotice").textContent =
-          `${galleryWatermark}. Viewing access does not create a booking; use the button below to request makeup.`;
-        releasePrivateMedia();
+        releasePortfolioMedia();
         for (const item of items) {
           item.mediaItems = Array.isArray(item.mediaItems) && item.mediaItems.length
             ? item.mediaItems
             : [{ url: item.mediaUrl, type: item.mediaType }];
           for (const media of item.mediaItems) {
-            if (media.type === "image") media.viewerUrl = await fetchPrivateMedia(media.url);
+            if (media.type === "image") media.viewerUrl = await fetchPortfolioMedia(media.url);
           }
           item.comments = Array.isArray(item.comments) ? item.comments : [];
         }
@@ -468,7 +353,7 @@
               <div class="portfolio-gallery photo-count-${photoCount}">
                 ${item.mediaItems.map((media, mediaIndex) => {
                   if (media.type === "video") {
-                    return `<button class="portfolio-video-load" type="button" data-load-private-video="${item.id}" data-media-index="${mediaIndex}">Play private video</button>`;
+                    return `<button class="portfolio-video-load" type="button" data-load-portfolio-video="${item.id}" data-media-index="${mediaIndex}">Play video</button>`;
                   }
                   const currentPhotoIndex = photoIndex++;
                   return `<button class="portfolio-photo-button" type="button" data-portfolio-photo="${item.id}" data-photo-index="${currentPhotoIndex}" data-watermark="${esc(galleryWatermark)}" aria-label="View ${esc(item.title)} photo ${currentPhotoIndex + 1}"><img class="portfolio-media" style="aspect-ratio:4/5" src="${esc(media.viewerUrl)}" alt="${esc(item.title)} photo ${currentPhotoIndex + 1}" loading="lazy"></button>`;
@@ -486,14 +371,8 @@
                         <strong>${esc(comment.name)}</strong>
                         <p>${esc(comment.text)}</p>
                       </article>
-                    `).join("") || '<p class="portfolio-comment-status">Be the first to comment.</p>'}
+                    `).join("") || '<p class="portfolio-comment-status">No comments yet.</p>'}
                   </div>
-                  <form class="portfolio-comment-form" data-portfolio-comment="${item.id}">
-                    <input name="name" maxlength="80" placeholder="Your name" aria-label="Your name" required>
-                    <textarea name="comment" maxlength="1000" placeholder="Write a comment about this look" aria-label="Your comment" required></textarea>
-                    <button type="submit">Post Comment</button>
-                    <div class="portfolio-comment-status" role="status" aria-live="polite"></div>
-                  </form>
                 </section>
               </div>
             </article>
@@ -501,13 +380,7 @@
           }).join("")
           : '<p class="portfolio-empty">Our previous looks will appear here soon.</p>';
       } catch (error) {
-        if (!sessionStorage.getItem("makeup_gallery_token")) {
-          releasePrivateMedia();
-          galleryAccessForms.hidden = false;
-          gallerySession.hidden = true;
-          setGalleryStatus(galleryAccessStatus, error.message, true);
-          return;
-        }
+        releasePortfolioMedia();
         portfolioList.innerHTML = `<p class="portfolio-empty">${esc(error.message)}</p>`;
       }
     }
@@ -525,14 +398,14 @@
     }
 
     portfolioList.addEventListener("click", event => {
-      const videoButton = event.target.closest("[data-load-private-video]");
+      const videoButton = event.target.closest("[data-load-portfolio-video]");
       if (videoButton) {
-        const entry = portfolioEntries.find(item => item.id === Number(videoButton.dataset.loadPrivateVideo));
+        const entry = portfolioEntries.find(item => item.id === Number(videoButton.dataset.loadPortfolioVideo));
         const media = entry?.mediaItems[Number(videoButton.dataset.mediaIndex)];
         if (!media) return;
         videoButton.disabled = true;
-        videoButton.textContent = "Loading private video…";
-        fetchPrivateMedia(media.url).then(url => {
+        videoButton.textContent = "Loading video…";
+        fetchPortfolioMedia(media.url).then(url => {
           const video = document.createElement("video");
           video.className = "portfolio-media";
           video.style.aspectRatio = "4/5";
@@ -585,26 +458,6 @@
     });
     document.addEventListener("dragstart", event => {
       if (event.target.closest(".portfolio-media,.portfolio-lightbox")) event.preventDefault();
-    });
-    document.getElementById("galleryLogout").addEventListener("click", async () => {
-      const token = sessionStorage.getItem("makeup_gallery_token");
-      try {
-        const response = await fetch(window.VMTrendsApi.request("/api/makeup/gallery/session"), {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${token || ""}` },
-        });
-        if (!response.ok) throw new Error("Could not revoke the server session; it will expire automatically.");
-      } catch (error) {
-        setGalleryStatus(galleryAccessStatus, error.message, true);
-      } finally {
-        sessionStorage.removeItem("makeup_gallery_token");
-        sessionStorage.removeItem("makeup_gallery_watermark");
-        releasePrivateMedia();
-        portfolioEntries = [];
-        portfolioList.innerHTML = "";
-        gallerySession.hidden = true;
-        galleryAccessForms.hidden = false;
-      }
     });
     document.addEventListener("keydown", event => {
       if (!portfolioLightbox.open) return;

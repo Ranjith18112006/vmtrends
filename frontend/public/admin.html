@@ -740,7 +740,7 @@
       <section class="panel" id="makeupPreviousWork" data-admin-page="previous-work">
         <div class="panel-head">
           <h3>Previous Makeup Work</h3>
-          <span class="meta">Add multiple photos or a full folder. Anyone can view these photos after entering a valid phone number; an existing booking isn't required.</span>
+          <span class="meta">Active entries are public to everyone. Add only work you are comfortable sharing publicly.</span>
         </div>
         <form id="portfolioForm">
           <input id="portfolioId" type="hidden">
@@ -768,11 +768,11 @@
             <input id="portfolioVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime">
           </label>
           <small style="color:var(--muted)">Photos are arranged by filename (1, 2, 10). JPG, PNG, WebP, MP4, WebM, or MOV; maximum 25 MB per file.</small>
-          <small style="color:var(--muted)">Private photos and videos are saved in the existing TiDB database. No Render disk upgrade is needed.</small>
+          <small style="color:var(--muted)">Photos and videos are saved in the existing TiDB database. No Render disk upgrade is needed.</small>
           <div id="portfolioMediaPreview" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:12px"></div>
           <label style="display:flex;align-items:center;gap:8px">
             <input id="portfolioActive" type="checkbox" checked style="width:auto">
-            Include this work in the approved-client gallery
+            Show this work in the public previous-work gallery
           </label>
           <div style="display:flex;gap:10px;margin-top:14px">
             <button type="submit" class="btn-brand btn-sm" id="savePortfolioEntry">Upload Previous Work</button>
@@ -781,7 +781,7 @@
         </form>
         <section class="panel" style="margin-top:18px">
           <div class="panel-head">
-            <h3>Restore saved private photos</h3>
+            <h3>Restore saved photos</h3>
           </div>
           <p style="color:var(--muted)">Choose the saved makeup photo folder once. Original filenames restore links for existing gallery entries, and the files are stored in TiDB. No Render disk is required.</p>
           <input id="portfolioRestoreFiles" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" webkitdirectory directory multiple>
@@ -1446,7 +1446,7 @@
                 <div class="meta">${escapeHtml(item.functionType)}${item.eventDate ? ` · ${escapeHtml(String(item.eventDate).slice(0, 10))}` : ''}</div>
                 <div class="meta">${(item.mediaItems || []).length || 1} ${item.mediaType === 'video' && (item.mediaItems || []).length <= 1 ? 'video' : 'photo'}${((item.mediaItems || []).length || 1) === 1 ? '' : 's'}</div>
                 ${item.details ? `<div class="meta">${escapeHtml(item.details)}</div>` : ''}
-                <span class="stock-badge ${item.active ? 'ok' : 'out'}">${item.active ? 'In private gallery' : 'Hidden'}</span>
+                <span class="stock-badge ${item.active ? 'ok' : 'out'}">${item.active ? 'Public' : 'Hidden'}</span>
               </div>
             </div>
             <div style="display:flex;gap:8px">
@@ -1626,7 +1626,7 @@
       const filenamePattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.(?:jpg|png|webp|mp4|webm|mov)$/i;
       const restorableFiles = files.filter(file => filenamePattern.test(file.name));
       if (!restorableFiles.length) {
-        status.textContent = 'Choose the saved private photo folder. No original gallery files were found.';
+        status.textContent = 'Choose the saved photo folder. No original gallery files were found.';
         return;
       }
 
@@ -1650,7 +1650,7 @@
         }
         const skipped = files.length - restorableFiles.length;
         status.textContent = `Done: ${restored} restored, ${alreadyPresent} already present${skipped ? `, ${skipped} unsupported file(s) skipped` : ''}.`;
-        showToast('Saved private gallery photos restored');
+        showToast('Saved gallery photos restored');
         portfolioRestoreFiles.value = '';
         await loadMakeupPortfolio();
       } catch (error) {
