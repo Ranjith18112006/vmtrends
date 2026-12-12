@@ -474,7 +474,7 @@ async function needGalleryAccess(req, res, next) {
     const header = req.headers.authorization || "";
     const token = header.startsWith("Bearer ") ? header.slice(7) : "";
     if (!/^[a-f0-9]{64}$/i.test(token)) {
-      return res.status(401).json({ message: "Enter the phone number used for your makeup booking to view previous work" });
+      return res.status(401).json({ message: "Enter your phone number to view previous work" });
     }
 
     const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
@@ -639,18 +639,11 @@ app.post("/api/makeup/gallery/access", route(async (req, res) => {
   const phone = normalizeGalleryPhone(req.body?.phone);
   const ip = req.ip || req.socket.remoteAddress || "unknown";
   if (!phone) {
-    return res.status(400).json({ message: "Enter the phone number used for your makeup booking" });
+    return res.status(400).json({ message: "Enter a valid phone number to view previous work" });
   }
   if (isGalleryRateLimited(`gallery-access-ip:${ip}`, 30, 60 * 60 * 1000) ||
       isGalleryRateLimited(`gallery-access-phone:${phone}`, 10, 15 * 60 * 1000)) {
     return res.status(429).json({ message: "Too many attempts. Please wait a little before trying again." });
-  }
-
-  const { rows: clientPhones } = await pool.query(
-    "SELECT phone FROM makeup_bookings WHERE phone IS NOT NULL"
-  );
-  if (!clientPhones.some(row => normalizeGalleryPhone(row.phone) === phone)) {
-    return res.status(403).json({ message: "We couldn't find a makeup booking with that number. Check the number used for your booking." });
   }
 
   const token = crypto.randomBytes(32).toString("hex");
@@ -664,7 +657,7 @@ app.post("/api/makeup/gallery/access", route(async (req, res) => {
   );
   res.set("Cache-Control", "no-store").json({
     token,
-    watermark: `Private viewing · ••••${phone.slice(-4)}`,
+    watermark: `Previous work · ••••${phone.slice(-4)}`,
   });
 }));
 

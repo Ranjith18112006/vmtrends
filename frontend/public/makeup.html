@@ -166,15 +166,15 @@
 
     <section class="wrap section" id="previousWork">
       <div class="section-title">
-        <h2>Private Previous Work</h2>
-        <p>For previous makeup clients only. Enter the phone number used for your makeup booking. This is only to view previous-work photos, not to book or order makeup.</p>
+        <h2>Previous Makeup Work</h2>
+        <p>See our previous work before deciding to book. Enter a phone number to view the gallery; you don't need an earlier makeup booking.</p>
       </div>
       <div class="gallery-access" id="galleryAccessForms">
         <div class="gallery-access-card">
           <h3>View previous work</h3>
-          <p>Use the phone number from your makeup booking. No PIN or approval request is needed. Photos are watermarked, but screenshots cannot be fully blocked on phones.</p>
+          <p>Enter a valid phone number to view. No previous booking, phone verification, PIN, or approval is needed. Photos are watermarked, but screenshots cannot be fully blocked on phones.</p>
           <form class="gallery-access-form" id="galleryAccessForm">
-            <input name="phone" type="tel" maxlength="20" autocomplete="tel" placeholder="Phone number used for makeup booking" aria-label="Phone number used for makeup booking" required>
+            <input name="phone" type="tel" maxlength="20" autocomplete="tel" placeholder="Your phone number" aria-label="Phone number to view previous work" required>
             <button class="button" type="submit">View previous work</button>
             <p class="gallery-access-status" id="galleryAccessStatus" role="status" hidden></p>
           </form>
@@ -183,10 +183,13 @@
       <div id="gallerySession" hidden>
         <div class="gallery-session-bar">
           <span id="gallerySessionNotice"></span>
-          <button class="button secondary" id="galleryLogout" type="button">End private session</button>
+          <button class="button secondary" id="galleryLogout" type="button">End viewing session</button>
         </div>
         <div class="portfolio-grid" id="portfolioList" aria-live="polite">
-          <p class="portfolio-empty">Loading private previous work…</p>
+          <p class="portfolio-empty">Loading previous work…</p>
+        </div>
+        <div style="display:flex;justify-content:center;margin-top:18px">
+          <a class="button" href="#book">Book makeup for my function</a>
         </div>
       </div>
     </section>
@@ -294,7 +297,7 @@
     const galleryAccessForm = document.getElementById("galleryAccessForm");
     const galleryAccessStatus = document.getElementById("galleryAccessStatus");
     const privateMediaObjectUrls = new Set();
-    let galleryWatermark = "Private viewing · Do not save or share";
+    let galleryWatermark = "Previous work · Do not save or share";
     let portfolioEntries = [];
     let currentPortfolioMedia = [];
     let currentPortfolioPhotoIndex = 0;
@@ -392,7 +395,7 @@
       event.preventDefault();
       const button = galleryAccessForm.querySelector('button[type="submit"]');
       button.disabled = true;
-      setGalleryStatus(galleryAccessStatus, "Checking your phone number…");
+      setGalleryStatus(galleryAccessStatus, "Starting your viewing session…");
       const values = Object.fromEntries(new FormData(galleryAccessForm));
       try {
         const response = await fetch(window.VMTrendsApi.request("/api/makeup/gallery/access"), {
@@ -436,7 +439,7 @@
           releasePrivateMedia();
           galleryAccessForms.hidden = false;
           gallerySession.hidden = true;
-          setGalleryStatus(galleryAccessStatus, "Your gallery session expired. Enter your phone number again.", true);
+          setGalleryStatus(galleryAccessStatus, "Your viewing session expired. Enter your phone number again.", true);
           return;
         }
         if (!response.ok) throw new Error("Unable to load previous work right now.");
@@ -444,7 +447,7 @@
         galleryAccessForms.hidden = true;
         gallerySession.hidden = false;
         document.getElementById("gallerySessionNotice").textContent =
-          `${galleryWatermark}. This access is for previous-work viewing only, not for makeup booking or ordering.`;
+          `${galleryWatermark}. Viewing access does not create a booking; use the button below to request makeup.`;
         releasePrivateMedia();
         for (const item of items) {
           item.mediaItems = Array.isArray(item.mediaItems) && item.mediaItems.length
